@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { ArrowRight, LockKeyhole, UserRound } from "lucide-react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
+import { readAuthResponse } from "./authApi";
 
 function AuthForm({ mode, onAuthenticated }) {
   const [error, setError] = useState("");
@@ -37,7 +38,7 @@ function AuthForm({ mode, onAuthenticated }) {
           }
           : { email, password }),
       });
-      const result = await response.json();
+      const result = await readAuthResponse(response);
       if (!response.ok) throw new Error(result.error || "Your account request could not be completed.");
 
       onAuthenticated(result.user);

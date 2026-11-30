@@ -1,3 +1,5 @@
+import { readAuthResponse } from "../AuthPageData/authApi";
+
 export const emptyProfile = {
   name: "",
   email: "",
@@ -6,7 +8,7 @@ export const emptyProfile = {
 
 export async function readProfile() {
   const response = await fetch("/api/auth/profile");
-  const result = await response.json();
+  const result = await readAuthResponse(response);
   if (!response.ok) throw new Error(result.error || "Your profile could not be loaded.");
   return result.profile;
 }
@@ -17,7 +19,7 @@ export async function saveProfile(profile) {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(profile),
   });
-  const result = await response.json();
+  const result = await readAuthResponse(response);
   if (!response.ok) throw new Error(result.error || "Your profile could not be saved.");
   return result.profile;
 }

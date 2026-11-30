@@ -31,6 +31,7 @@ import Signup from "./Pages/signup";
 import Login from "./Pages/login";
 import AdminDashboard from "./Pages/AdminDashboard";
 import AdminLogin from "./Pages/AdminLogin";
+import { readAuthResponse } from "./Component/AuthPageData/authApi";
 
 import "./app.css";
 
@@ -143,7 +144,7 @@ function App() {
     let active = true;
     fetch("/api/auth/session")
       .then(async (response) => {
-        const result = await response.json();
+        const result = await readAuthResponse(response);
         if (!response.ok) throw new Error(result.error || "Your account session could not be checked.");
         if (active) {
           setAuthState({ loading: false, user: result.user, error: "" });
@@ -165,7 +166,7 @@ function App() {
   const handleLogout = async () => {
     try {
       const response = await fetch("/api/auth/logout", { method: "POST" });
-      const result = await response.json();
+      const result = await readAuthResponse(response);
       if (!response.ok) throw new Error(result.error || "Could not log out.");
       setAuthState({ loading: false, user: null, error: "" });
     } catch (error) {

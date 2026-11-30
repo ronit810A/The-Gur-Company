@@ -86,7 +86,7 @@ ul {
   top: 0;
   left: 0;
 
-  background: transparent;
+  background: var(--color-brown);
 
   z-index: 1000;
 
@@ -426,11 +426,19 @@ ul {
 }
 
 .app-auth-error {
-  position: relative;
-  z-index: 20;
-  margin: 110px auto 0;
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 1100;
+  width: min(440px, calc(100vw - 32px));
+  margin: 0;
+  padding: 14px 18px;
+  border: 1px solid #f2d4d0;
+  border-radius: 8px;
+  background: #fff3f1;
   color: var(--color-brown);
-  text-align: center;
+  box-shadow: 0 8px 24px rgb(22 29 20 / 14%);
+  text-align: left;
 }
 
 /* RESPONSIVE */

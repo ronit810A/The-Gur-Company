@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { ArrowLeft, Leaf, ShieldCheck } from "lucide-react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
+import { readAuthResponse } from "../Component/AuthPageData/authApi";
 import "../Css/admin.css";
 
 function AdminLogin() {
@@ -17,7 +18,7 @@ function AdminLogin() {
     let active = true;
     fetch("/api/admin/session")
       .then(async (response) => {
-        const result = await response.json();
+        const result = await readAuthResponse(response);
         if (!response.ok) throw new Error(result.error || "Admin session could not be checked.");
         if (active && result.authenticated) navigate("/admin", { replace: true });
       })
@@ -44,7 +45,7 @@ function AdminLogin() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email, password }),
       });
-      const result = await response.json();
+      const result = await readAuthResponse(response);
       if (!response.ok) throw new Error(result.error || "Sign-in failed.");
       navigate(destination, { replace: true });
     } catch (loginError) {
