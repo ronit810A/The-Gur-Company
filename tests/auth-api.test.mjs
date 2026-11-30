@@ -1,6 +1,26 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import vercelApiHandler from "../api/index.js";
 import { readAuthResponse } from "../src/Component/AuthPageData/authApi.js";
+
+function invokeApiHandler(request) {
+  return new Promise((resolve) => {
+    const response = {
+      headersSent: false,
+      writeHead(statusCode, headers) {
+        this.statusCode = statusCode;
+        this.headers = headers;
+        this.headersSent = true;
+      },
+      end(body) {
+        this.body = body;
+        resolve(this);
+      },
+    };
+
+    vercelApiHandler(request, response);
+  });
+}
 
 test("auth response parser accepts JSON and explains non-JSON Vercel responses", async () => {
   const result = await readAuthResponse(new Response(
@@ -13,4 +33,15 @@ test("auth response parser accepts JSON and explains non-JSON Vercel responses",
     readAuthResponse(new Response("<!doctype html>", { status: 404, headers: { "Content-Type": "text/html" } })),
     /latest Vercel deployment includes the API function/
   );
+});
+
+test("Vercel API entry point routes rewritten auth requests", async () => {
+  const response = await invokeApiHandler({
+    url: "/api/index?__api_path=auth/session",
+    headers: { host: "example.com" },
+    method: "GET",
+  });
+
+  assert.equal(response.statusCode, 200);
+  assert.equal(JSON.parse(response.body).authenticated, false);
 });
