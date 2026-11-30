@@ -57,11 +57,10 @@ function Terms() {
           <section className="terms-section">
             <h2>Accounts and saved information</h2>
             <p>
-              The current account and profile features save demo session and
-              profile information in your browser. You are responsible for
-              access to the browser and device where that information is saved.
-              See our <Link to="/privacy-policy">Privacy Policy</Link> for more
-              about browser storage.
+              Account credentials and profile information are stored by the
+              website. Passwords are stored as salted hashes. Cart and wishlist
+              items remain in your browser. See our{" "}
+              <Link to="/privacy-policy">Privacy Policy</Link> for details.
             </p>
           </section>
 

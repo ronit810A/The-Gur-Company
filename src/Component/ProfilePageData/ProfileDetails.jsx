@@ -4,8 +4,9 @@ import { saveProfile } from "./profileData";
 
 function ProfileDetails({ profile, onProfileChange, onError }) {
   const [notice, setNotice] = useState("");
+  const [saving, setSaving] = useState(false);
 
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault();
     const formData = new FormData(event.currentTarget);
     const updatedProfile = {
@@ -14,13 +15,16 @@ function ProfileDetails({ profile, onProfileChange, onError }) {
       phone: String(formData.get("phone")).trim(),
     };
 
+    setSaving(true);
+    setNotice("");
     try {
-      onProfileChange(saveProfile(updatedProfile));
+      onProfileChange(await saveProfile(updatedProfile));
       setNotice("Your profile details have been saved.");
       onError("");
     } catch (saveError) {
       onError(saveError.message);
-      setNotice("");
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -50,6 +54,7 @@ function ProfileDetails({ profile, onProfileChange, onError }) {
           name="email"
           type="email"
           autoComplete="email"
+          maxLength={254}
           placeholder="you@example.com"
           defaultValue={profile.email}
           required
@@ -61,12 +66,13 @@ function ProfileDetails({ profile, onProfileChange, onError }) {
           name="phone"
           type="tel"
           autoComplete="tel"
+          maxLength={40}
           placeholder="Your phone number"
           defaultValue={profile.phone}
         />
 
-        <button className="profile-save-button" type="submit">
-          Save profile <Save size={17} />
+        <button className="profile-save-button" type="submit" disabled={saving}>
+          {saving ? "Saving…" : "Save profile"} <Save size={17} />
         </button>
         {notice && <p className="profile-status" role="status">{notice}</p>}
       </form>

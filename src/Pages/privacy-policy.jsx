@@ -23,17 +23,15 @@ function PrivacyPolicy() {
           </p>
 
           <section className="privacy-policy-section">
-            <h2>Information saved in your browser</h2>
+            <h2>Account information</h2>
             <p>
-              The site uses your browser’s local storage to support its demo
-              account and shopping features. This can include your name and email
-              for the demo session, profile details such as your phone number,
-              and the products in your cart and wishlist.
+              When you create an account, your name, email address, and profile
+              details are stored in the site’s MongoDB database. Passwords are
+              stored as salted hashes and are not saved as plain text.
             </p>
             <p>
-              This information is stored on the device and browser you use to
-              visit the site. It remains there until you remove it in the site
-              or clear the browser’s saved site data.
+              Cart and wishlist items are stored in your browser’s local storage
+              on the device you use to visit the site.
             </p>
           </section>
 
@@ -49,23 +47,23 @@ function PrivacyPolicy() {
           <section className="privacy-policy-section">
             <h2>Cookies and site services</h2>
             <p>
-              The admin dashboard uses a session cookie to keep an authorised
-              administrator signed in. It is marked HttpOnly and SameSite=Strict,
-              expires after eight hours, and is marked Secure on HTTPS requests.
+              Admin and customer sign-in use HttpOnly, SameSite=Strict session
+              cookies. Admin sessions expire after eight hours; customer
+              sessions expire after 30 days. Cookies are marked Secure on HTTPS.
             </p>
             <p>
               Product pages request the active product catalogue from this site’s
-              API. The site also loads font files from Google Fonts.
+              API, which reads product and account data from MongoDB. The site
+              also loads font files from Google Fonts.
             </p>
           </section>
 
           <section className="privacy-policy-section">
             <h2>Your choices</h2>
             <p>
-              You can remove saved profile, cart, wishlist, and demo-session
-              information by clearing this site’s local storage in your browser.
-              This also removes the data needed to restore those features on
-              your next visit.
+              You can remove cart and wishlist data by clearing this site’s local
+              storage in your browser. To ask about account data, contact us at
+              the email address below.
             </p>
             <p>
               For privacy questions, contact us at{" "}

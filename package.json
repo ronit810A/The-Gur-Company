@@ -7,12 +7,16 @@
     "dev": "vite",
     "build": "vite build",
     "lint": "oxlint",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "db:seed": "node --env-file=.env scripts/seed-products.mjs",
+    "db:seed-admin": "node --env-file=.env scripts/seed-admin.mjs",
+    "test": "node --test"
   },
   "dependencies": {
     "@emailjs/browser": "^5.0.3",
     "bootstrap": "^5.3.9",
     "lucide-react": "^1.72.0",
+    "mongodb": "^7.9.1",
     "react": "^19.3.1",
     "react-bootstrap": "^2.10.10",
     "react-dom": "^19.3.1",

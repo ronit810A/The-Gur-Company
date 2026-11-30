@@ -7,8 +7,8 @@ function productApiPlugin(env) {
     name: 'gur-product-api',
     configureServer(server) {
       server.middlewares.use(createProductApiMiddleware({
-        superAdminEmail: env.SUPER_ADMIN_EMAIL,
-        superAdminPassword: env.SUPER_ADMIN_PASSWORD,
+        mongodbUri: env.MONGODB_URI,
+        mongodbDatabase: env.MONGODB_DATABASE,
       }))
     },
   }

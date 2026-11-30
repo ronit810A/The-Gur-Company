@@ -1,45 +1,46 @@
 import { useState } from "react";
 import { ArrowRight, LockKeyhole, UserRound } from "lucide-react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { saveProfile, readProfile } from "../ProfilePageData/profileData";
-import { startDemoSession } from "./demoAuth";
 
 function AuthForm({ mode, onAuthenticated }) {
   const [error, setError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
   const isSignup = mode === "signup";
   const navigate = useNavigate();
   const location = useLocation();
 
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault();
     const formData = new FormData(event.currentTarget);
     const email = String(formData.get("email")).trim();
     const password = String(formData.get("password"));
+    setError("");
+    setSubmitting(true);
 
     try {
-      let user;
-
       if (isSignup) {
-        const name = String(formData.get("name")).trim();
         const confirmPassword = String(formData.get("confirmPassword"));
 
         if (password !== confirmPassword) {
           throw new Error("Your passwords do not match.");
         }
-
-        saveProfile({ name, email, phone: "" });
-        user = startDemoSession({ name, email });
-      } else {
-        const profile = readProfile();
-
-        if (profile.email.toLowerCase() !== email.toLowerCase()) {
-          throw new Error("No demo account matches that email. Please sign up first.");
-        }
-
-        user = startDemoSession(profile);
       }
 
-      onAuthenticated(user);
+      const response = await fetch(`/api/auth/${isSignup ? "signup" : "login"}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(isSignup
+          ? {
+            name: String(formData.get("name")).trim(),
+            email,
+            password,
+          }
+          : { email, password }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Your account request could not be completed.");
+
+      onAuthenticated(result.user);
       const returnPath = location.state?.from;
       const destination =
         !isSignup && ["/cart", "/wishlist"].includes(returnPath)
@@ -48,6 +49,8 @@ function AuthForm({ mode, onAuthenticated }) {
       navigate(destination, { replace: true });
     } catch (submitError) {
       setError(submitError.message);
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -75,6 +78,7 @@ function AuthForm({ mode, onAuthenticated }) {
                 type="text"
                 autoComplete="name"
                 placeholder="Your name"
+                maxLength={100}
                 required
               />
             </>
@@ -87,6 +91,7 @@ function AuthForm({ mode, onAuthenticated }) {
             type="email"
             autoComplete="email"
             placeholder="you@example.com"
+            maxLength={254}
             required
           />
 
@@ -100,6 +105,7 @@ function AuthForm({ mode, onAuthenticated }) {
               autoComplete={isSignup ? "new-password" : "current-password"}
               placeholder="At least 8 characters"
               minLength={8}
+              maxLength={1024}
               required
             />
           </div>
@@ -123,14 +129,13 @@ function AuthForm({ mode, onAuthenticated }) {
           )}
 
           <p className="auth-demo-note">
-            Demo only: passwords are not saved or verified. Your profile details
-            stay in this browser.
+            Your account is stored securely. Passwords are never saved as plain text.
           </p>
 
           {error && <p className="auth-error" role="alert">{error}</p>}
 
-          <button className="auth-submit" type="submit">
-            {isSignup ? "Sign up" : "Log in"} <ArrowRight size={17} />
+          <button className="auth-submit" type="submit" disabled={submitting}>
+            {submitting ? "Please wait…" : isSignup ? "Sign up" : "Log in"} <ArrowRight size={17} />
           </button>
 
           <p className="auth-switch">

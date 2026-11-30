@@ -1,53 +1,92 @@
 import { createServer } from "node:http";
-import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
-import { readFile, rename, writeFile } from "node:fs/promises";
+import { randomBytes, randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
+import {
+  configureProductStore,
+  createUserAccount,
+  createProduct,
+  deleteProduct,
+  findAuthSession,
+  findUserByEmail,
+  findUserById,
+  listProducts,
+  removeAuthSession,
+  saveAuthSession,
+  updateCustomerProfile,
+  updateProduct,
+} from "./lib/product-store.mjs";
+import { hashPassword, verifyPassword } from "./lib/passwords.mjs";
 
 const port = Number(process.env.API_PORT || 3001);
-const dataPath = fileURLToPath(new URL("./data/products.json", import.meta.url));
 const categories = new Set(["powder", "block", "syrup"]);
 const statuses = new Set(["active", "draft"]);
 const bodyLimit = 1024 * 1024;
-let mutationQueue = Promise.resolve();
-
-async function readProducts() {
-  const contents = await readFile(dataPath, "utf8");
-  const products = JSON.parse(contents);
-  if (!Array.isArray(products)) {
-    throw new Error("The product data file must contain an array.");
-  }
-  return products;
-}
 
 function sendJson(response, status, value, headers = {}) {
   response.writeHead(status, { ...headers, "Content-Type": "application/json; charset=utf-8" });
   response.end(JSON.stringify(value));
 }
 
-function getAdminSession(request, sessions) {
+function readCookie(request, name) {
   const sessionCookie = (request.headers.cookie || "")
     .split(";")
     .map((cookie) => cookie.trim())
-    .find((cookie) => cookie.startsWith("gurcompany-admin-session="));
-  const sessionId = sessionCookie?.split("=", 2)[1];
-  if (!sessionId) return null;
+    .find((cookie) => cookie.startsWith(`${name}=`));
+  return sessionCookie?.split("=", 2)[1] || "";
+}
 
-  const session = sessions.get(sessionId);
-  if (!session || session.expiresAt <= Date.now()) {
-    sessions.delete(sessionId);
-    return null;
-  }
-  return session;
+async function getAuthSession(request, auth, role, cookieName) {
+  const token = readCookie(request, cookieName);
+  if (!token) return null;
+  const session = await findAuthSession(token, auth.sessions);
+  return session?.role === role ? session : null;
+}
+
+function publicAccount(account) {
+  return {
+    id: account.id,
+    name: account.name,
+    email: account.email,
+    phone: account.phone || "",
+  };
 }
 
 function isSecureRequest(request) {
   return request.socket.encrypted || request.headers["x-forwarded-proto"] === "https";
 }
 
-function sessionCookie(request, token, maxAge) {
+function sessionCookie(request, name, token, maxAge) {
   const secure = isSecureRequest(request) ? "; Secure" : "";
-  return `gurcompany-admin-session=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${maxAge}${secure}`;
+  return `${name}=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${maxAge}${secure}`;
+}
+
+function validEmail(email) {
+  return typeof email === "string" &&
+    email.length <= 254 &&
+    /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
+}
+
+function validPassword(password) {
+  return typeof password === "string" && password.length >= 8 && password.length <= 1024;
+}
+
+function issueAuthSession(request, account, auth, cookieName, maxAge) {
+  const token = randomBytes(32).toString("hex");
+  const expiresAt = Date.now() + maxAge * 1000;
+  return saveAuthSession(
+    token,
+    {
+      userId: account.id,
+      name: account.name,
+      email: account.email,
+      role: account.role,
+      expiresAt,
+    },
+    auth.sessions
+  ).then(() => ({
+    "Set-Cookie": sessionCookie(request, cookieName, token, maxAge),
+  }));
 }
 
 function readRequestBody(request) {
@@ -136,95 +175,229 @@ function validateProduct(value) {
   return "";
 }
 
-function mutateProducts(mutation) {
-  const result = mutationQueue.catch(() => {}).then(async () => {
-    const products = await readProducts();
-    const outcome = mutation(products);
-    if (outcome.save) {
-      const temporaryPath = path.join(path.dirname(dataPath), `products-${randomUUID()}.tmp`);
-      await writeFile(temporaryPath, `${JSON.stringify(outcome.products, null, 2)}\n`, "utf8");
-      await rename(temporaryPath, dataPath);
-    }
-    return outcome;
-  });
-  mutationQueue = result.then(() => undefined, () => undefined);
-  return result;
-}
-
 async function handleRequest(request, response, auth) {
   const url = new URL(request.url, `http://${request.headers.host || "localhost"}`);
 
-  if (url.pathname === "/api/admin/session" && request.method === "GET") {
-    const session = getAdminSession(request, auth.sessions);
-    sendJson(response, 200, { authenticated: Boolean(session), email: session?.email || null });
+  if (url.pathname === "/api/auth/signup" && request.method === "POST") {
+    const payload = await readRequestBody(request);
+    if (
+      !payload ||
+      typeof payload.name !== "string" ||
+      !payload.name.trim() ||
+      payload.name.trim().length > 100 ||
+      !validEmail(payload.email) ||
+      !validPassword(payload.password)
+    ) {
+      sendJson(response, 400, { error: "Enter a name, valid email, and password with at least 8 characters." });
+      return;
+    }
+
+    const email = payload.email.trim();
+    const { salt, hash } = await hashPassword(payload.password);
+    const account = {
+      id: randomUUID(),
+      name: payload.name.trim(),
+      email,
+      emailNormalized: email.toLowerCase(),
+      phone: "",
+      role: "customer",
+      passwordSalt: salt,
+      passwordHash: hash,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+
+    try {
+      await createUserAccount(account);
+    } catch (error) {
+      if (error.code === 11000) {
+        sendJson(response, 409, { error: "An account already exists for that email." });
+        return;
+      }
+      throw error;
+    }
+
+    const cookieHeaders = await issueAuthSession(
+      request,
+      account,
+      auth,
+      "gurcompany-user-session",
+      30 * 24 * 60 * 60
+    );
+    sendJson(response, 201, { user: publicAccount(account) }, cookieHeaders);
     return;
   }
 
-  if (url.pathname === "/api/admin/login" && request.method === "POST") {
-    if (!auth.email || !auth.password || auth.password.length < 12) {
-      sendJson(response, 503, { error: "Set SUPER_ADMIN_EMAIL and a password of at least 12 characters in your .env file." });
+  if (url.pathname === "/api/auth/login" && request.method === "POST") {
+    const payload = await readRequestBody(request);
+    if (!payload || !validEmail(payload.email) || !validPassword(payload.password)) {
+      sendJson(response, 400, { error: "Enter a valid email address and password." });
+      return;
+    }
+
+    const account = await findUserByEmail(payload.email.trim().toLowerCase());
+    if (
+      !account ||
+      account.role !== "customer" ||
+      !await verifyPassword(payload.password, account.passwordSalt, account.passwordHash)
+    ) {
+      sendJson(response, 401, { error: "The email or password is incorrect." });
+      return;
+    }
+
+    const cookieHeaders = await issueAuthSession(
+      request,
+      account,
+      auth,
+      "gurcompany-user-session",
+      30 * 24 * 60 * 60
+    );
+    sendJson(response, 200, { user: publicAccount(account) }, cookieHeaders);
+    return;
+  }
+
+  if (url.pathname === "/api/auth/session" && request.method === "GET") {
+    const session = await getAuthSession(request, auth, "customer", "gurcompany-user-session");
+    const account = session ? await findUserById(session.userId) : null;
+    sendJson(response, 200, {
+      authenticated: Boolean(account && account.role === "customer"),
+      user: account?.role === "customer" ? publicAccount(account) : null,
+    });
+    return;
+  }
+
+  if (url.pathname === "/api/auth/logout" && request.method === "POST") {
+    const token = readCookie(request, "gurcompany-user-session");
+    await removeAuthSession(token, auth.sessions);
+    sendJson(
+      response,
+      200,
+      { authenticated: false },
+      { "Set-Cookie": sessionCookie(request, "gurcompany-user-session", "", 0) }
+    );
+    return;
+  }
+
+  if (
+    url.pathname === "/api/auth/profile" &&
+    ["GET", "PUT"].includes(request.method)
+  ) {
+    const session = await getAuthSession(request, auth, "customer", "gurcompany-user-session");
+    if (!session) {
+      sendJson(response, 401, { error: "Sign in to view your account." });
+      return;
+    }
+
+    if (request.method === "GET") {
+      const account = await findUserById(session.userId);
+      if (!account || account.role !== "customer") {
+        sendJson(response, 404, { error: "Customer account not found." });
+        return;
+      }
+      sendJson(response, 200, { profile: publicAccount(account) });
       return;
     }
 
     const payload = await readRequestBody(request);
     if (
       !payload ||
-      typeof payload.email !== "string" ||
+      typeof payload.name !== "string" ||
+      !payload.name.trim() ||
+      payload.name.trim().length > 100 ||
+      !validEmail(payload.email) ||
+      typeof payload.phone !== "string" ||
+      payload.phone.length > 40
+    ) {
+      sendJson(response, 400, { error: "Enter a valid name, email, and phone number." });
+      return;
+    }
+
+    const email = payload.email.trim();
+    let account;
+    try {
+      account = await updateCustomerProfile(session.userId, {
+        name: payload.name.trim(),
+        email,
+        emailNormalized: email.toLowerCase(),
+        phone: payload.phone.trim(),
+      });
+    } catch (error) {
+      if (error.code === 11000) {
+        sendJson(response, 409, { error: "An account already exists for that email." });
+        return;
+      }
+      throw error;
+    }
+    if (!account) {
+      sendJson(response, 404, { error: "Customer account not found." });
+      return;
+    }
+    sendJson(response, 200, { profile: publicAccount(account) });
+    return;
+  }
+
+  if (url.pathname === "/api/admin/session" && request.method === "GET") {
+    const session = await getAuthSession(request, auth, "admin", "gurcompany-admin-session");
+    sendJson(response, 200, { authenticated: Boolean(session), email: session?.email || null });
+    return;
+  }
+
+  if (url.pathname === "/api/admin/login" && request.method === "POST") {
+    const payload = await readRequestBody(request);
+    if (
+      !payload ||
+      !validEmail(payload.email) ||
       typeof payload.password !== "string" ||
-      payload.email.length > 254 ||
       payload.password.length > 1024
     ) {
       sendJson(response, 400, { error: "Enter a valid email address and password." });
       return;
     }
 
-    const submittedEmail = createHash("sha256").update(payload.email.trim().toLowerCase()).digest();
-    const expectedEmail = createHash("sha256").update(auth.email.trim().toLowerCase()).digest();
-    const submittedPassword = createHash("sha256").update(payload.password).digest();
-    const expectedPassword = createHash("sha256").update(auth.password).digest();
-    const validEmail = timingSafeEqual(submittedEmail, expectedEmail);
-    const validPassword = timingSafeEqual(submittedPassword, expectedPassword);
-    const validCredentials = validEmail && validPassword;
-
-    if (!validCredentials) {
+    const account = await findUserByEmail(payload.email.trim().toLowerCase());
+    if (
+      !account ||
+      account.role !== "admin" ||
+      !await verifyPassword(payload.password, account.passwordSalt, account.passwordHash)
+    ) {
       sendJson(response, 401, { error: "The email or password is incorrect." });
       return;
     }
 
-    const token = randomBytes(32).toString("hex");
-    const expiresAt = Date.now() + 8 * 60 * 60 * 1000;
-    auth.sessions.set(token, { email: auth.email.trim(), expiresAt });
+    const cookieHeaders = await issueAuthSession(
+      request,
+      account,
+      auth,
+      "gurcompany-admin-session",
+      8 * 60 * 60
+    );
     sendJson(
       response,
       200,
-      { authenticated: true, email: auth.email.trim() },
-      { "Set-Cookie": sessionCookie(request, token, 8 * 60 * 60) }
+      { authenticated: true, email: account.email },
+      cookieHeaders
     );
     return;
   }
 
   if (url.pathname === "/api/admin/logout" && request.method === "POST") {
-    const sessionCookieHeader = (request.headers.cookie || "")
-      .split(";")
-      .map((cookie) => cookie.trim())
-      .find((cookie) => cookie.startsWith("gurcompany-admin-session="));
-    const sessionId = sessionCookieHeader?.split("=", 2)[1];
-    if (sessionId) auth.sessions.delete(sessionId);
+    const token = readCookie(request, "gurcompany-admin-session");
+    await removeAuthSession(token, auth.sessions);
     sendJson(
       response,
       200,
       { authenticated: false },
-      { "Set-Cookie": sessionCookie(request, "", 0) }
+      { "Set-Cookie": sessionCookie(request, "gurcompany-admin-session", "", 0) }
     );
     return;
   }
 
   if (url.pathname === "/api/admin/products" && request.method === "GET") {
-    if (!getAdminSession(request, auth.sessions)) {
+    if (!await getAuthSession(request, auth, "admin", "gurcompany-admin-session")) {
       sendJson(response, 401, { error: "Sign in as a super admin to access the dashboard." });
       return;
     }
-    sendJson(response, 200, await readProducts());
+    sendJson(response, 200, await listProducts());
     return;
   }
 
@@ -234,7 +407,7 @@ async function handleRequest(request, response, auth) {
   }
 
   if (url.pathname === "/api/products" && request.method === "GET") {
-    const products = await readProducts();
+    const products = await listProducts();
     sendJson(response, 200, products.filter((product) => product.status === "active"));
     return;
   }
@@ -242,7 +415,7 @@ async function handleRequest(request, response, auth) {
   if (
     url.pathname.startsWith("/api/products") &&
     ["POST", "PUT", "DELETE"].includes(request.method) &&
-    !getAdminSession(request, auth.sessions)
+    !await getAuthSession(request, auth, "admin", "gurcompany-admin-session")
   ) {
     sendJson(response, 401, { error: "Sign in as a super admin to manage products." });
     return;
@@ -266,11 +439,7 @@ async function handleRequest(request, response, auth) {
       image: (payload.image || "").trim(),
       packages: payload.packages || [],
     };
-    const outcome = await mutateProducts((products) => ({
-      products: [...products, product],
-      save: true,
-    }));
-    sendJson(response, 201, outcome.products[outcome.products.length - 1]);
+    sendJson(response, 201, await createProduct(product));
     return;
   }
 
@@ -295,38 +464,29 @@ async function handleRequest(request, response, auth) {
       sendJson(response, 400, { error: validationError });
       return;
     }
-    const outcome = await mutateProducts((products) => {
-      const index = products.findIndex((product) => product.id === productId);
-      if (index === -1) return { products, save: false, missing: true };
-      const updatedProduct = {
-        ...products[index],
-        name: payload.name.trim(),
-        category: payload.category,
-        price: payload.price,
-        stock: payload.stock,
-        status: payload.status || "active",
-        description: (payload.description || "").trim(),
-        image: (payload.image || "").trim(),
-        packages: payload.packages || products[index].packages || [],
-      };
-      const updatedProducts = products.slice();
-      updatedProducts[index] = updatedProduct;
-      return { products: updatedProducts, save: true, product: updatedProduct };
-    });
-    if (outcome.missing) {
+    const changes = {
+      name: payload.name.trim(),
+      category: payload.category,
+      price: payload.price,
+      stock: payload.stock,
+      status: payload.status || "active",
+      description: (payload.description || "").trim(),
+      image: (payload.image || "").trim(),
+    };
+    if (payload.packages !== undefined) {
+      changes.packages = payload.packages;
+    }
+    const updatedProduct = await updateProduct(productId, changes);
+    if (!updatedProduct) {
       sendJson(response, 404, { error: "Product not found." });
       return;
     }
-    sendJson(response, 200, outcome.product);
+    sendJson(response, 200, updatedProduct);
     return;
   }
 
   if (request.method === "DELETE") {
-    const outcome = await mutateProducts((products) => {
-      const remaining = products.filter((product) => product.id !== productId);
-      return { products: remaining, save: remaining.length !== products.length, missing: remaining.length === products.length };
-    });
-    if (outcome.missing) {
+    if (!await deleteProduct(productId)) {
       sendJson(response, 404, { error: "Product not found." });
       return;
     }
@@ -347,14 +507,11 @@ function handleApiError(error, response) {
 }
 
 export function createProductApiMiddleware({
-  superAdminEmail = process.env.SUPER_ADMIN_EMAIL || "",
-  superAdminPassword = process.env.SUPER_ADMIN_PASSWORD || "",
+  mongodbUri = process.env.MONGODB_URI,
+  mongodbDatabase = process.env.MONGODB_DATABASE,
 } = {}) {
-  const auth = {
-    email: superAdminEmail,
-    password: superAdminPassword,
-    sessions: new Map(),
-  };
+  configureProductStore({ uri: mongodbUri, database: mongodbDatabase });
+  const auth = { sessions: new Map() };
 
   return (request, response, next) => {
     if (!request.url?.startsWith("/api/")) {

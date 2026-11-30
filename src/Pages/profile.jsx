@@ -13,20 +13,24 @@ function Profile({ onLogout }) {
   const [isLoaded, setIsLoaded] = useState(false);
 
   useEffect(() => {
-    const loadProfile = () => {
+    let active = true;
+    const loadProfile = async () => {
       try {
-        setProfile(readProfile());
+        const savedProfile = await readProfile();
+        if (!active) return;
+        setProfile(savedProfile);
         setError("");
       } catch (loadError) {
-        setError(loadError.message);
+        if (active) setError(loadError.message);
       } finally {
-        setIsLoaded(true);
+        if (active) setIsLoaded(true);
       }
     };
 
     loadProfile();
-    window.addEventListener("storage", loadProfile);
-    return () => window.removeEventListener("storage", loadProfile);
+    return () => {
+      active = false;
+    };
   }, []);
 
   return (

@@ -21,7 +21,7 @@ function ProfileOverview({ profile, onLogout }) {
         {profile.email || "Add your details to make your profile yours."}
       </p>
       <div className="profile-privacy-note">
-        Your profile details are saved on this device.
+        Your profile details are saved securely to your account.
       </div>
       <button className="profile-logout-button" type="button" onClick={onLogout}>
         Log out <LogOut size={16} />
