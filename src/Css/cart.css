@@ -110,6 +110,16 @@ main.cart-page {
   font-size: 14px;
 }
 
+.cart-heading-actions {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+
+.cart-heading-actions .cart-button {
+  padding: 11px 18px;
+}
+
 .cart-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 340px;
@@ -162,6 +172,13 @@ main.cart-page {
   margin: 8px 0 14px;
   color: var(--color-heading);
   font-weight: 700;
+}
+
+.cart-item-details > .cart-item-package {
+  margin: 6px 0 0;
+  color: #6d625a;
+  font-size: 13px;
+  font-weight: 500;
 }
 
 .cart-item-actions {
@@ -362,6 +379,12 @@ main.cart-page {
 
   .cart-section-heading {
     align-items: start;
+  }
+
+  .cart-heading-actions {
+    align-items: flex-end;
+    flex-direction: column-reverse;
+    gap: 10px;
   }
 }
 

@@ -30,6 +30,7 @@ const emptyForm = {
   status: "active",
   description: "",
   image: "",
+  packages: [],
 };
 
 const formatPrice = (price) => `₹${Number(price).toLocaleString("en-IN")}`;
@@ -106,6 +107,10 @@ function AdminDashboard({ userEmail, onLogout }) {
       status: product.status,
       description: product.description || "",
       image: product.image || "",
+      packages: (product.packages || []).map((item) => ({
+        weight: item.weight,
+        price: String(item.price),
+      })),
     } : { ...emptyForm });
     setError("");
   };
@@ -114,6 +119,29 @@ function AdminDashboard({ userEmail, onLogout }) {
     setFormOpen(false);
     setEditingId("");
     setForm({ ...emptyForm });
+  };
+
+  const updatePackage = (index, key, value) => {
+    setForm((current) => ({
+      ...current,
+      packages: current.packages.map((item, itemIndex) =>
+        itemIndex === index ? { ...item, [key]: value } : item
+      ),
+    }));
+  };
+
+  const addPackage = () => {
+    setForm((current) => ({
+      ...current,
+      packages: [...current.packages, { weight: "", price: "" }],
+    }));
+  };
+
+  const removePackage = (index) => {
+    setForm((current) => ({
+      ...current,
+      packages: current.packages.filter((_, itemIndex) => itemIndex !== index),
+    }));
   };
 
   const saveProduct = async (event) => {
@@ -127,6 +155,10 @@ function AdminDashboard({ userEmail, onLogout }) {
       stock: Number(form.stock),
       description: form.description.trim(),
       image: form.image.trim(),
+      packages: form.packages.map((item) => ({
+        weight: item.weight.trim(),
+        price: Number(item.price),
+      })),
     };
 
     try {
@@ -311,6 +343,28 @@ function AdminDashboard({ userEmail, onLogout }) {
                 <label>Price (₹)<input required type="number" min="0.01" step="0.01" value={form.price} onChange={(event) => setForm({ ...form, price: event.target.value })} placeholder="199" /></label>
                 <label>Stock units<input required type="number" min="0" step="1" value={form.stock} onChange={(event) => setForm({ ...form, stock: event.target.value })} placeholder="24" /></label>
               </div>
+              <section className="admin-packages" aria-labelledby="admin-packages-title">
+                <div className="admin-packages-heading">
+                  <div>
+                    <h3 id="admin-packages-title">Package weights & prices</h3>
+                    <p>Add exact prices for each package size. Leave empty to use the standard product price.</p>
+                  </div>
+                  <button type="button" className="admin-secondary-button" onClick={addPackage} disabled={form.packages.length >= 12}>Add package</button>
+                </div>
+                {form.packages.map((item, index) => (
+                  <div className="admin-package-row" key={`package-${index}`}>
+                    <label>
+                      Weight
+                      <input required maxLength={30} value={item.weight} onChange={(event) => updatePackage(index, "weight", event.target.value)} placeholder="e.g. 500 g" />
+                    </label>
+                    <label>
+                      Price (₹)
+                      <input required type="number" min="0.01" step="0.01" value={item.price} onChange={(event) => updatePackage(index, "price", event.target.value)} placeholder="e.g. 199" />
+                    </label>
+                    <button type="button" className="admin-remove-package" onClick={() => removePackage(index)} aria-label={`Remove package ${index + 1}`}><X size={16} /></button>
+                  </div>
+                ))}
+              </section>
               <label>Status<select value={form.status} onChange={(event) => setForm({ ...form, status: event.target.value })}><option value="active">Active — visible in store</option><option value="draft">Draft — hidden from store</option></select></label>
               <label>Short description<textarea maxLength={400} rows={3} value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} placeholder="Tell customers what makes this product special." /></label>
               <label>Product image URL <span className="admin-optional">(optional)</span><input type="url" value={form.image} onChange={(event) => setForm({ ...form, image: event.target.value })} placeholder="https://example.com/product.jpg" /></label>

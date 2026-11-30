@@ -36,7 +36,7 @@ function CartItems({ items, onItemsChange, onError }) {
               Explore our jaggery collection and add your favourites to your cart.
             </p>
             <Link className="cart-button" to="/products">
-              Explore our collection <ShoppingBag size={17} />
+              Add more products <ShoppingBag size={17} />
             </Link>
           </div>
         </div>
@@ -66,7 +66,12 @@ function CartItems({ items, onItemsChange, onError }) {
             <h6 className="cart-eyebrow">SAVED FOR YOUR PANTRY</h6>
             <h2>Your cart</h2>
           </div>
-          <span>{items.length} {items.length === 1 ? "item" : "items"}</span>
+          <div className="cart-heading-actions">
+            <span>{items.length} {items.length === 1 ? "item" : "items"}</span>
+            <Link className="cart-button" to="/products">
+              Add more products <ShoppingBag size={17} />
+            </Link>
+          </div>
         </div>
 
         <div className="cart-layout">
@@ -78,6 +83,7 @@ function CartItems({ items, onItemsChange, onError }) {
                 </div>
                 <div className="cart-item-details">
                   <h3>{item.name}</h3>
+                  {item.packageWeight && <p className="cart-item-package">Package: {item.packageWeight}</p>}
                   <p>{item.price}</p>
                   <div className="cart-item-actions">
                     <div className="cart-quantity">

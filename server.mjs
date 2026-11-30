@@ -94,6 +94,30 @@ function validateProduct(value) {
   if (value.description !== undefined && (typeof value.description !== "string" || value.description.length > 400)) {
     return "Description must be 400 characters or fewer.";
   }
+  if (value.packages !== undefined) {
+    if (!Array.isArray(value.packages) || value.packages.length > 12) {
+      return "Packages must be a list with no more than 12 options.";
+    }
+    const weights = new Set();
+    for (const item of value.packages) {
+      if (
+        !item ||
+        typeof item.weight !== "string" ||
+        !item.weight.trim() ||
+        item.weight.trim().length > 30 ||
+        typeof item.price !== "number" ||
+        !Number.isFinite(item.price) ||
+        item.price <= 0
+      ) {
+        return "Each package needs a weight and a positive price.";
+      }
+      const normalizedWeight = item.weight.trim().toLowerCase();
+      if (weights.has(normalizedWeight)) {
+        return "Package weights must be unique.";
+      }
+      weights.add(normalizedWeight);
+    }
+  }
   if (value.image !== undefined && typeof value.image !== "string") {
     return "Product image must be a URL or an empty value.";
   }
@@ -240,6 +264,7 @@ async function handleRequest(request, response, auth) {
       status: payload.status || "active",
       description: (payload.description || "").trim(),
       image: (payload.image || "").trim(),
+      packages: payload.packages || [],
     };
     const outcome = await mutateProducts((products) => ({
       products: [...products, product],
@@ -282,6 +307,7 @@ async function handleRequest(request, response, auth) {
         status: payload.status || "active",
         description: (payload.description || "").trim(),
         image: (payload.image || "").trim(),
+        packages: payload.packages || products[index].packages || [],
       };
       const updatedProducts = products.slice();
       updatedProducts[index] = updatedProduct;

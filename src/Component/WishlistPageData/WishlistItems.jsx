@@ -25,7 +25,7 @@ function WishlistItems({ items, onItemsChange, onError }) {
               here whenever you need them.
             </p>
             <Link className="wishlist-button" to="/products">
-              Explore our collection <ShoppingBag size={17} />
+              Add more products <ShoppingBag size={17} />
             </Link>
           </div>
         </div>
@@ -41,7 +41,12 @@ function WishlistItems({ items, onItemsChange, onError }) {
             <h6>SAVED WITH LOVE</h6>
             <h2>Your favourites</h2>
           </div>
-          <span>{items.length} {items.length === 1 ? "item" : "items"}</span>
+          <div className="wishlist-heading-actions">
+            <span>{items.length} {items.length === 1 ? "item" : "items"}</span>
+            <Link className="wishlist-button" to="/products">
+              Add more products <ShoppingBag size={17} />
+            </Link>
+          </div>
         </div>
 
         <div className="wishlist-grid">

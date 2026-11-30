@@ -7,7 +7,21 @@
     "stock": 24,
     "status": "active",
     "description": "Naturally sweet, golden jaggery powder for everyday cooking.",
-    "image": ""
+    "image": "",
+    "packages": [
+      {
+        "weight": "500 g",
+        "price": 199
+      },
+      {
+        "weight": "1 kg",
+        "price": 350
+      },
+      {
+        "weight": "5 kg",
+        "price": 1799
+      }
+    ]
   },
   {
     "id": "powder-2",
@@ -17,7 +31,17 @@
     "stock": 18,
     "status": "active",
     "description": "A rich, organic jaggery powder made for mindful kitchens.",
-    "image": ""
+    "image": "",
+    "packages": [
+      {
+        "weight": "500 g",
+        "price": 249
+      },
+      {
+        "weight": "5 kg",
+        "price": 2199
+      }
+    ]
   },
   {
     "id": "powder-3",
@@ -27,7 +51,17 @@
     "stock": 8,
     "status": "active",
     "description": "Carefully crafted premium jaggery with a deep, caramel taste.",
-    "image": ""
+    "image": "",
+    "packages": [
+      {
+        "weight": "500 g",
+        "price": 299
+      },
+      {
+        "weight": "1 kg",
+        "price": 549
+      }
+    ]
   },
   {
     "id": "block-1",
@@ -37,7 +71,17 @@
     "stock": 20,
     "status": "active",
     "description": "Traditional jaggery blocks with a smooth, wholesome sweetness.",
-    "image": ""
+    "image": "",
+    "packages": [
+      {
+        "weight": "500 g",
+        "price": 199
+      },
+      {
+        "weight": "2 kg",
+        "price": 599
+      }
+    ]
   },
   {
     "id": "block-2",
@@ -47,7 +91,13 @@
     "stock": 16,
     "status": "active",
     "description": "An everyday pantry essential made from quality sugarcane.",
-    "image": ""
+    "image": "",
+    "packages": [
+      {
+        "weight": "500 g",
+        "price": 249
+      }
+    ]
   },
   {
     "id": "block-3",
@@ -57,7 +107,17 @@
     "stock": 9,
     "status": "active",
     "description": "A rich, slow-cooked jaggery block with a naturally deep flavour.",
-    "image": ""
+    "image": "",
+    "packages": [
+      {
+        "weight": "2 kg",
+        "price": 1049
+      },
+      {
+        "weight": "5 kg",
+        "price": 2899
+      }
+    ]
   },
   {
     "id": "syrup-1",
@@ -67,7 +127,13 @@
     "stock": 21,
     "status": "active",
     "description": "Pourable jaggery syrup for drinks, desserts and breakfast.",
-    "image": ""
+    "image": "",
+    "packages": [
+      {
+        "weight": "500 g",
+        "price": 199
+      }
+    ]
   },
   {
     "id": "syrup-2",
@@ -77,7 +143,17 @@
     "stock": 14,
     "status": "active",
     "description": "An easy-to-use natural sweetener for your daily recipes.",
-    "image": ""
+    "image": "",
+    "packages": [
+      {
+        "weight": "500 g",
+        "price": 249
+      },
+      {
+        "weight": "5 kg",
+        "price": 2399
+      }
+    ]
   },
   {
     "id": "syrup-3",
@@ -87,6 +163,12 @@
     "stock": 7,
     "status": "active",
     "description": "Premium jaggery syrup with a mellow, caramel finish.",
-    "image": ""
+    "image": "",
+    "packages": [
+      {
+        "weight": "500 g",
+        "price": 298.96
+      }
+    ]
   }
 ]

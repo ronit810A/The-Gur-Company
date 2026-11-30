@@ -195,6 +195,16 @@ ul {
     color: #fff;
 }
 
+.contact-item p a {
+    color: inherit;
+    transition: color 0.2s ease;
+}
+
+.contact-item p a:hover,
+.contact-item p a:focus-visible {
+    color: var(--color-cream);
+}
+
 
 .footer-end {
     width: 100%;

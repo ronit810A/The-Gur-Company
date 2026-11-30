@@ -113,6 +113,16 @@ main.wishlist-page {
   font-size: 14px;
 }
 
+.wishlist-heading-actions {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+
+.wishlist-heading-actions .wishlist-button {
+  padding: 11px 18px;
+}
+
 .wishlist-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -237,6 +247,12 @@ main.wishlist-page {
 
   .wishlist-section-heading {
     align-items: start;
+  }
+
+  .wishlist-heading-actions {
+    align-items: flex-end;
+    flex-direction: column-reverse;
+    gap: 10px;
   }
 }
 

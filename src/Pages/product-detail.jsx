@@ -20,6 +20,7 @@ const formatPrice = (price) => `₹${Number(price).toLocaleString("en-IN")}`;
 function ProductDetail() {
   const { id } = useParams();
   const [productResult, setProductResult] = useState({ id: null, product: null, error: "" });
+  const [selectedWeight, setSelectedWeight] = useState("");
 
   useEffect(() => {
     const controller = new AbortController();
@@ -49,7 +50,16 @@ function ProductDetail() {
   const error = resultIsCurrent ? productResult.error : "";
   const loading = !resultIsCurrent;
   const image = product && (product.image || categoryImages[product.category]);
-  const cartItem = product && { ...product, price: Number(product.price), image };
+  const packages = product && Array.isArray(product.packages) ? product.packages : [];
+  const selectedPackage = packages.find((item) => item.weight === selectedWeight) || packages[0];
+  const cartItem = product && {
+    ...product,
+    id: selectedPackage ? `${product.id}::${selectedPackage.weight}` : product.id,
+    price: Number(selectedPackage ? selectedPackage.price : product.price),
+    packageWeight: selectedPackage?.weight,
+    image,
+  };
+  const wishlistItem = product && { ...product, price: Number(product.price), image };
 
   return (
     <main className="powder-page product-detail-page">
@@ -79,13 +89,48 @@ function ProductDetail() {
             <div className="product-detail-info">
               <p className="product-detail-category">{product.category} collection</p>
               <h1>{product.name}</h1>
-              <p className="product-detail-price">{formatPrice(product.price)}</p>
-              {product.description && (
-                <p className="product-detail-description">{product.description}</p>
+              <p className="product-detail-price">{formatPrice(cartItem.price)}</p>
+              {packages.length > 0 && (
+                <label className="product-detail-package">
+                  <span>Choose package weight</span>
+                  <select
+                    value={selectedPackage?.weight || ""}
+                    onChange={(event) => setSelectedWeight(event.target.value)}
+                  >
+                    {packages.map((item) => (
+                      <option key={item.weight} value={item.weight}>
+                        {item.weight} — {formatPrice(item.price)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
               )}
+              {packages.length === 0 && (
+                <p className="product-detail-package-notice">
+                  Package weights are not configured yet. The standard product price is shown.
+                </p>
+              )}
+              <section className="product-detail-specs">
+                <h2>Product details</h2>
+                {product.description ? (
+                  <p className="product-detail-description">{product.description}</p>
+                ) : (
+                  <p className="product-detail-description">Details for this product will be updated soon.</p>
+                )}
+                <dl>
+                  <div>
+                    <dt>Category</dt>
+                    <dd>{product.category}</dd>
+                  </div>
+                  <div>
+                    <dt>Package weight</dt>
+                    <dd>{selectedPackage?.weight || "Not specified"}</dd>
+                  </div>
+                </dl>
+              </section>
               <div className="product-detail-actions">
                 <CartButton item={cartItem} />
-                <WishlistButton item={cartItem} />
+                <WishlistButton item={wishlistItem} />
               </div>
             </div>
           </section>

@@ -75,7 +75,19 @@ function ProductGrid({ category, sectionId, eyebrow, title = "Choose Your Favour
         <Row className="g-4">
           {filteredProducts.map((item) => {
             const image = item.image || categoryImages[item.category];
-            const cartItem = { ...item, price: Number(item.price), image };
+            const packages = Array.isArray(item.packages) ? item.packages : [];
+            const lowestPricePackage = packages.reduce((lowest, packageOption) =>
+              !lowest || Number(packageOption.price) < Number(lowest.price) ? packageOption : lowest
+            , null);
+            const cartItem = {
+              ...item,
+              id: lowestPricePackage ? `${item.id}::${lowestPricePackage.weight}` : item.id,
+              price: Number(lowestPricePackage ? lowestPricePackage.price : item.price),
+              packageWeight: lowestPricePackage?.weight,
+              image,
+            };
+            const wishlistItem = { ...item, price: Number(item.price), image };
+            const displayPrice = Number(cartItem.price);
             const productPath = `/products/${encodeURIComponent(String(item.id))}`;
             return (
               <Col lg={4} md={6} key={item.id}>
@@ -92,12 +104,15 @@ function ProductGrid({ category, sectionId, eyebrow, title = "Choose Your Favour
                       <Card.Title>{item.name}</Card.Title>
                     </Link>
                     {item.description && <p className="product-description">{item.description}</p>}
-                    <h5 className="product-price">{formatPrice(item.price)}</h5>
+                    <h5 className="product-price">{lowestPricePackage ? "From " : ""}{formatPrice(displayPrice)}</h5>
                     <Link to={productPath} className="product-card-view-link">
                       View product details
                     </Link>
-                    <CartButton item={cartItem} />
-                    <WishlistButton item={cartItem} />
+                    <CartButton
+                      item={cartItem}
+                      label={lowestPricePackage ? `Add ${lowestPricePackage.weight}` : undefined}
+                    />
+                    <WishlistButton item={wishlistItem} />
                   </Card.Body>
                 </Card>
               </Col>

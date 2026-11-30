@@ -30,7 +30,8 @@ export function readCartItems() {
     ) &&
     Number.isInteger(item.quantity) &&
     item.quantity > 0 &&
-    (item.image === undefined || typeof item.image === "string");
+    (item.image === undefined || typeof item.image === "string") &&
+    (item.packageWeight === undefined || typeof item.packageWeight === "string");
 
   if (!items.every(isValidItem)) {
     throw new Error("Your saved cart contains an invalid item.");
