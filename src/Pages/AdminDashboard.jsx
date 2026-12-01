@@ -8,6 +8,8 @@ import {
   LayoutDashboard,
   Leaf,
   LogOut,
+  Eye,
+  EyeOff,
   Package,
   Pencil,
   Plus,
@@ -62,6 +64,7 @@ function AdminDashboard({ userEmail, onLogout }) {
     hasSecretKey: false,
   });
   const [savingPayments, setSavingPayments] = useState(false);
+  const [showStripeSecret, setShowStripeSecret] = useState(false);
 
   const loadProducts = useCallback(async () => {
     try {
@@ -319,12 +322,23 @@ function AdminDashboard({ userEmail, onLogout }) {
                 />
               </label>
               <label>Stripe secret key
-                <input
-                  type="password"
-                  value={paymentSettings.secretKey}
-                  onChange={(event) => setPaymentSettings((current) => ({ ...current, secretKey: event.target.value }))}
-                  placeholder={paymentSettings.hasSecretKey ? "Secret key already configured" : "sk_live_..."}
-                />
+                <span className="admin-secret-field">
+                  <input
+                    type={showStripeSecret ? "text" : "password"}
+                    value={paymentSettings.secretKey}
+                    onChange={(event) => setPaymentSettings((current) => ({ ...current, secretKey: event.target.value }))}
+                    placeholder={paymentSettings.hasSecretKey ? "Secret key already configured" : "sk_live_..."}
+                  />
+                  <button
+                    type="button"
+                    className="admin-secret-toggle"
+                    onClick={() => setShowStripeSecret((visible) => !visible)}
+                    aria-label={showStripeSecret ? "Hide Stripe secret key" : "Show Stripe secret key"}
+                    aria-pressed={showStripeSecret}
+                  >
+                    {showStripeSecret ? <EyeOff size={17} /> : <Eye size={17} />}
+                  </button>
+                </span>
               </label>
               <button className="admin-primary-button" type="submit" disabled={savingPayments}>
                 <Check size={17} /> {savingPayments ? "Saving…" : "Save payment settings"}

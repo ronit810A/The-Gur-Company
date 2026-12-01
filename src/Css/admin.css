@@ -714,6 +714,38 @@ body.admin-page {
   font: 400 12px "Inter", sans-serif;
 }
 
+.admin-secret-field {
+  position: relative;
+  display: block;
+}
+
+.admin-secret-field input {
+  padding-right: 44px;
+}
+
+.admin-secret-toggle {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  display: grid;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #858980;
+  cursor: pointer;
+  transform: translateY(-50%);
+}
+
+.admin-secret-toggle:hover,
+.admin-secret-toggle:focus-visible {
+  background: #f8f1eb;
+  color: #80421f;
+}
+
 .admin-payment-toggle {
   min-height: 72px;
   display: flex;
@@ -846,6 +878,37 @@ body.admin-page {
   outline: 0;
   color: #343a33;
   font: 400 12px "Inter", sans-serif;
+}
+
+.admin-password-field {
+  position: relative;
+}
+
+.admin-password-field input {
+  padding-right: 44px;
+}
+
+.admin-password-toggle {
+  position: absolute;
+  top: 50%;
+  right: 7px;
+  display: grid;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #858980;
+  cursor: pointer;
+  transform: translateY(-50%);
+}
+
+.admin-password-toggle:hover,
+.admin-password-toggle:focus-visible {
+  background: #f8f1eb;
+  color: #80421f;
 }
 
 .admin-login-form input:focus {

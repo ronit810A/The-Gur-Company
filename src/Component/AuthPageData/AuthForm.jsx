@@ -1,11 +1,13 @@
 import { useState } from "react";
-import { ArrowRight, LockKeyhole, UserRound } from "lucide-react";
+import { ArrowRight, Eye, EyeOff, LockKeyhole, UserRound } from "lucide-react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { readAuthResponse } from "./authApi";
 
 function AuthForm({ mode, onAuthenticated }) {
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const isSignup = mode === "signup";
   const navigate = useNavigate();
   const location = useLocation();
@@ -102,13 +104,22 @@ function AuthForm({ mode, onAuthenticated }) {
             <input
               id="auth-password"
               name="password"
-              type="password"
+              type={showPassword ? "text" : "password"}
               autoComplete={isSignup ? "new-password" : "current-password"}
               placeholder="At least 8 characters"
               minLength={8}
               maxLength={1024}
               required
             />
+            <button
+              type="button"
+              className="auth-password-toggle"
+              onClick={() => setShowPassword((visible) => !visible)}
+              aria-label={showPassword ? "Hide password" : "Show password"}
+              aria-pressed={showPassword}
+            >
+              {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
+            </button>
           </div>
 
           {isSignup && (
@@ -119,12 +130,21 @@ function AuthForm({ mode, onAuthenticated }) {
                 <input
                   id="auth-confirm-password"
                   name="confirmPassword"
-                  type="password"
+                  type={showConfirmPassword ? "text" : "password"}
                   autoComplete="new-password"
                   placeholder="Enter your password again"
                   minLength={8}
                   required
                 />
+                <button
+                  type="button"
+                  className="auth-password-toggle"
+                  onClick={() => setShowConfirmPassword((visible) => !visible)}
+                  aria-label={showConfirmPassword ? "Hide confirm password" : "Show confirm password"}
+                  aria-pressed={showConfirmPassword}
+                >
+                  {showConfirmPassword ? <EyeOff size={17} /> : <Eye size={17} />}
+                </button>
               </div>
             </>
           )}
