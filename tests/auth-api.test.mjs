@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import vercelApiHandler from "../api/index.js";
 import { readAuthResponse } from "../src/Component/AuthPageData/authApi.js";
+import { selectStorefrontProducts } from "../lib/product-store.mjs";
 
 function invokeApiHandler(request) {
   return new Promise((resolve) => {
@@ -57,4 +58,16 @@ test("Vercel API entry point serves the static catalogue without MongoDB", async
   const products = JSON.parse(response.body);
   assert.ok(Array.isArray(products));
   assert.ok(products.length > 0);
+});
+
+test("storefront falls back to active seed products when MongoDB has no active products", () => {
+  const seedProducts = [{ id: "seed", status: "active" }];
+  assert.deepEqual(
+    selectStorefrontProducts([{ id: "draft", status: "draft" }], seedProducts),
+    seedProducts
+  );
+  assert.deepEqual(
+    selectStorefrontProducts([{ id: "live", status: "active" }], seedProducts),
+    [{ id: "live", status: "active" }]
+  );
 });

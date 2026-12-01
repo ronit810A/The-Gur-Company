@@ -12,6 +12,7 @@ import {
   findUserByEmail,
   findUserById,
   listProducts,
+  listStorefrontProducts,
   getPaymentSettings,
   removeAuthSession,
   saveAuthSession,
@@ -110,7 +111,7 @@ async function calculateCheckoutItems(payloadItems) {
   if (!Array.isArray(payloadItems) || payloadItems.length === 0) {
     throw Object.assign(new Error("Your cart is empty."), { status: 400 });
   }
-  const products = await listProducts();
+  const products = await listStorefrontProducts();
   const productById = new Map(products.map((product) => [product.id, product]));
   let subtotal = 0;
   const items = payloadItems.map((item) => {
@@ -676,8 +677,7 @@ async function handleRequest(request, response, auth) {
   }
 
   if (url.pathname === "/api/products" && request.method === "GET") {
-    const products = await listProducts();
-    sendJson(response, 200, products.filter((product) => product.status === "active"));
+    sendJson(response, 200, await listStorefrontProducts());
     return;
   }
 
