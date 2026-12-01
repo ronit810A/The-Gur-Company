@@ -1,4 +1,5 @@
 import { formatCartPrice } from "./cartData";
+import { Link } from "react-router-dom";
 
 function CartSummary({ subtotal }) {
   return (
@@ -20,8 +21,11 @@ function CartSummary({ subtotal }) {
         <strong>{formatCartPrice(subtotal)}</strong>
       </div>
       <p className="cart-summary-note">
-        Shipping charges will be confirmed when checkout is available.
+        Shipping is included in this demonstration checkout.
       </p>
+      <Link className="cart-checkout-button" to="/checkout">
+        Proceed to checkout
+      </Link>
     </aside>
   );
 }

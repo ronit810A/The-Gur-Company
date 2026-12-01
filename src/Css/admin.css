@@ -666,6 +666,86 @@ body.admin-page {
   text-align: center;
 }
 
+.admin-payment-panel {
+  margin-bottom: 24px;
+  padding: 22px;
+  border: 1px solid #eceeea;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.admin-payment-panel .admin-panel-heading {
+  min-height: auto;
+  padding: 0 0 18px;
+  border-bottom: 1px solid #eceeea;
+}
+
+.admin-payment-panel .admin-panel-heading h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.admin-payment-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 13px;
+  padding-top: 18px;
+}
+
+.admin-payment-form > label:not(.admin-payment-toggle) {
+  display: grid;
+  gap: 7px;
+  color: #555b53;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.admin-payment-form input[type="text"],
+.admin-payment-form input[type="password"],
+.admin-payment-form input:not([type]) {
+  width: 100%;
+  min-height: 40px;
+  padding: 9px 11px;
+  border: 1px solid #e3e6e0;
+  border-radius: 7px;
+  outline: 0;
+  color: #343a33;
+  font: 400 12px "Inter", sans-serif;
+}
+
+.admin-payment-toggle {
+  min-height: 72px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid #e3e6e0;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.admin-payment-toggle input {
+  accent-color: #80421f;
+}
+
+.admin-payment-toggle strong,
+.admin-payment-toggle small {
+  display: block;
+}
+
+.admin-payment-toggle small {
+  margin-top: 4px;
+  color: #858980;
+  font-size: 10px;
+  font-weight: 400;
+}
+
+.admin-payment-form > button {
+  width: fit-content;
+  grid-column: 1 / -1;
+}
+
 .admin-auth-loading {
   min-height: 100vh;
   display: grid;
@@ -845,6 +925,10 @@ body.admin-page {
 }
 
 @media (max-width: 700px) {
+  .admin-payment-form {
+    grid-template-columns: 1fr;
+  }
+
   .admin-sidebar {
     width: 64px;
     flex-basis: 64px;

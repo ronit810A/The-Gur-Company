@@ -23,7 +23,8 @@
     "react-icons": "^5.7.0",
     "react-router-dom": "^7.18.5",
     "react-slick": "^0.31.0",
-    "slick-carousel": "^2.0.0"
+    "slick-carousel": "^2.0.0",
+    "stripe": "^23.2.0"
   },
   "devDependencies": {
     "@types/react": "^19.3.0",

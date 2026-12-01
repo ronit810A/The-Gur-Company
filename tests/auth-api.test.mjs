@@ -45,3 +45,16 @@ test("Vercel API entry point routes rewritten auth requests", async () => {
   assert.equal(response.statusCode, 200);
   assert.equal(JSON.parse(response.body).authenticated, false);
 });
+
+test("Vercel API entry point serves the static catalogue without MongoDB", async () => {
+  const response = await invokeApiHandler({
+    url: "/api/index?__api_path=products",
+    headers: { host: "example.com" },
+    method: "GET",
+  });
+
+  assert.equal(response.statusCode, 200);
+  const products = JSON.parse(response.body);
+  assert.ok(Array.isArray(products));
+  assert.ok(products.length > 0);
+});

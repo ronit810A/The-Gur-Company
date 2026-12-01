@@ -26,6 +26,7 @@ import Reviews from "./Pages/reviews";
 import Contact from "./Pages/contact";
 import Wishlist from "./Pages/wishlist";
 import Cart from "./Pages/cart";
+import Checkout from "./Pages/checkout";
 import Profile from "./Pages/profile";
 import Signup from "./Pages/signup";
 import Login from "./Pages/login";
@@ -52,6 +53,7 @@ const pageBodyClasses = {
   "/contact": "contact-page",
   "/wishlist": "wishlist-page",
   "/cart": "cart-page",
+  "/checkout": "checkout-page",
   "/profile": "profile-page",
   "/signup": "login-signup-page",
   "/login": "login-signup-page",
@@ -217,6 +219,26 @@ function App() {
               : authState.user
               ? <Cart />
               : <Navigate to="/login" replace state={{ from: "/cart" }} />
+          }
+        />
+        <Route
+          path="/checkout"
+          element={
+            authState.loading
+              ? accountLoading
+              : authState.user
+              ? <Checkout />
+              : <Navigate to="/login" replace state={{ from: "/checkout" }} />
+          }
+        />
+        <Route
+          path="/checkout/success"
+          element={
+            authState.loading
+              ? accountLoading
+              : authState.user
+              ? <Checkout />
+              : <Navigate to="/login" replace state={{ from: "/checkout/success" }} />
           }
         />
         <Route

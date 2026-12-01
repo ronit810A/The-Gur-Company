@@ -6,17 +6,21 @@ import {
   configureProductStore,
   createUserAccount,
   createProduct,
+  createOrder,
   deleteProduct,
   findAuthSession,
   findUserByEmail,
   findUserById,
   listProducts,
+  getPaymentSettings,
   removeAuthSession,
   saveAuthSession,
   updateCustomerProfile,
   updateProduct,
+  updatePaymentSettings,
 } from "./lib/product-store.mjs";
 import { hashPassword, verifyPassword } from "./lib/passwords.mjs";
+import Stripe from "stripe";
 
 const port = Number(process.env.API_PORT || 3001);
 const categories = new Set(["powder", "block", "syrup"]);
@@ -87,6 +91,88 @@ function issueAuthSession(request, account, auth, cookieName, maxAge) {
   ).then(() => ({
     "Set-Cookie": sessionCookie(request, cookieName, token, maxAge),
   }));
+}
+
+async function effectivePaymentSettings() {
+  const stored = await getPaymentSettings();
+  return {
+    codEnabled: stored.codEnabled !== false,
+    stripeEnabled: Boolean(
+      stored.stripeEnabled &&
+      (stored.secretKey || process.env.STRIPE_SECRET_KEY)
+    ),
+    publishableKey: stored.publishableKey || process.env.STRIPE_PUBLISHABLE_KEY || "",
+    secretKey: stored.secretKey || process.env.STRIPE_SECRET_KEY || "",
+  };
+}
+
+async function calculateCheckoutItems(payloadItems) {
+  if (!Array.isArray(payloadItems) || payloadItems.length === 0) {
+    throw Object.assign(new Error("Your cart is empty."), { status: 400 });
+  }
+  const products = await listProducts();
+  const productById = new Map(products.map((product) => [product.id, product]));
+  let subtotal = 0;
+  const items = payloadItems.map((item) => {
+    if (!item || typeof item.id !== "string" || !Number.isInteger(item.quantity) || item.quantity < 1 || item.quantity > 99) {
+      throw Object.assign(new Error("Your cart contains an invalid item."), { status: 400 });
+    }
+    const productId = item.id.includes("::") ? item.id.split("::", 1)[0] : item.id;
+    const product = productById.get(productId);
+    if (!product || product.status !== "active") {
+      throw Object.assign(new Error("One or more cart items are no longer available."), { status: 409 });
+    }
+    let price = product.price;
+    if (item.packageWeight) {
+      const selectedPackage = (product.packages || []).find(
+        (pkg) => pkg.weight === item.packageWeight
+      );
+      if (!selectedPackage) {
+        throw Object.assign(new Error("A selected package is no longer available."), { status: 409 });
+      }
+      price = selectedPackage.price;
+    }
+    subtotal += price * item.quantity;
+    return {
+      productId: product.id,
+      name: product.name,
+      packageWeight: item.packageWeight || "",
+      price,
+      quantity: item.quantity,
+    };
+  });
+  return { items, subtotal };
+}
+
+function validateCheckoutAddress(payload) {
+  if (
+    !payload ||
+    typeof payload.name !== "string" ||
+    !payload.name.trim() ||
+    payload.name.trim().length > 100 ||
+    !validEmail(payload.email) ||
+    typeof payload.phone !== "string" ||
+    payload.phone.trim().length < 7 ||
+    payload.phone.trim().length > 40 ||
+    typeof payload.address !== "string" ||
+    !payload.address.trim() ||
+    payload.address.trim().length > 300 ||
+    typeof payload.city !== "string" ||
+    !payload.city.trim() ||
+    typeof payload.pincode !== "string" ||
+    !/^\d{6}$/.test(payload.pincode.trim())
+  ) {
+    throw Object.assign(new Error("Enter a valid name, email, phone, address, city and 6-digit pincode."), { status: 400 });
+  }
+  return {
+    name: payload.name.trim(),
+    email: payload.email.trim(),
+    phone: payload.phone.trim(),
+    address: payload.address.trim(),
+    city: payload.city.trim(),
+    state: typeof payload.state === "string" ? payload.state.trim() : "",
+    pincode: payload.pincode.trim(),
+  };
 }
 
 function readRequestBody(request) {
@@ -392,6 +478,189 @@ async function handleRequest(request, response, auth) {
     return;
   }
 
+  if (url.pathname === "/api/admin/payment-settings" && request.method === "GET") {
+    if (!await getAuthSession(request, auth, "admin", "gurcompany-admin-session")) {
+      sendJson(response, 401, { error: "Sign in as a super admin to manage payments." });
+      return;
+    }
+    const settings = await getPaymentSettings();
+    sendJson(response, 200, {
+      codEnabled: settings.codEnabled !== false,
+      stripeEnabled: Boolean(settings.stripeEnabled),
+      publishableKey: settings.publishableKey || "",
+      hasSecretKey: Boolean(settings.secretKey || process.env.STRIPE_SECRET_KEY),
+    });
+    return;
+  }
+
+  if (url.pathname === "/api/admin/payment-settings" && request.method === "PUT") {
+    if (!await getAuthSession(request, auth, "admin", "gurcompany-admin-session")) {
+      sendJson(response, 401, { error: "Sign in as a super admin to manage payments." });
+      return;
+    }
+    const payload = await readRequestBody(request);
+    if (!payload || typeof payload.codEnabled !== "boolean" || typeof payload.stripeEnabled !== "boolean") {
+      sendJson(response, 400, { error: "Choose valid payment settings." });
+      return;
+    }
+    const publishableKey = typeof payload.publishableKey === "string" ? payload.publishableKey.trim() : "";
+    const secretKey = typeof payload.secretKey === "string" ? payload.secretKey.trim() : "";
+    const changes = {
+      codEnabled: payload.codEnabled,
+      stripeEnabled: payload.stripeEnabled,
+      publishableKey,
+    };
+    if (secretKey) changes.secretKey = secretKey;
+    const settings = await updatePaymentSettings(changes);
+    sendJson(response, 200, {
+      codEnabled: settings.codEnabled !== false,
+      stripeEnabled: Boolean(settings.stripeEnabled),
+      publishableKey: settings.publishableKey || "",
+      hasSecretKey: Boolean(settings.secretKey || process.env.STRIPE_SECRET_KEY),
+    });
+    return;
+  }
+
+  if (url.pathname === "/api/checkout/config" && request.method === "GET") {
+    const settings = await effectivePaymentSettings();
+    sendJson(response, 200, {
+      codEnabled: settings.codEnabled,
+      stripeEnabled: settings.stripeEnabled,
+    });
+    return;
+  }
+
+  if (url.pathname === "/api/checkout/order" && request.method === "POST") {
+    const payload = await readRequestBody(request);
+    if (!payload || payload.paymentMethod !== "cod") {
+      sendJson(response, 400, { error: "Choose Cash on Delivery." });
+      return;
+    }
+    const settings = await effectivePaymentSettings();
+    if (!settings.codEnabled) {
+      sendJson(response, 409, { error: "Cash on Delivery is not available." });
+      return;
+    }
+    const address = validateCheckoutAddress(payload);
+    const checkout = await calculateCheckoutItems(payload.items);
+    const order = {
+      id: `GUR-${randomUUID().slice(0, 8).toUpperCase()}`,
+      userId: null,
+      customer: address,
+      items: checkout.items,
+      subtotal: checkout.subtotal,
+      paymentMethod: "cod",
+      paymentStatus: "pending",
+      status: "placed",
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+    await createOrder(order);
+    sendJson(response, 201, { orderId: order.id, status: order.status });
+    return;
+  }
+
+  if (url.pathname === "/api/checkout/stripe-session" && request.method === "POST") {
+    const payload = await readRequestBody(request);
+    if (!payload || payload.paymentMethod !== "stripe") {
+      sendJson(response, 400, { error: "Choose Stripe payment." });
+      return;
+    }
+    const settings = await effectivePaymentSettings();
+    if (!settings.stripeEnabled || !settings.secretKey) {
+      sendJson(response, 409, { error: "Stripe is not configured." });
+      return;
+    }
+    const address = validateCheckoutAddress(payload);
+    const checkout = await calculateCheckoutItems(payload.items);
+    const origin = isSecureRequest(request) ? "https" : "http";
+    const host = request.headers["x-forwarded-host"] || request.headers.host;
+    const successUrl = `${origin}://${host}/checkout/success?session_id={CHECKOUT_SESSION_ID}`;
+    const cancelUrl = `${origin}://${host}/checkout`;
+    const stripe = new Stripe(settings.secretKey);
+    const session = await stripe.checkout.sessions.create({
+      mode: "payment",
+      customer_email: address.email,
+      line_items: checkout.items.map((item) => ({
+        quantity: item.quantity,
+        price_data: {
+          currency: "inr",
+          unit_amount: Math.round(item.price * 100),
+          product_data: {
+            name: item.packageWeight ? `${item.name} — ${item.packageWeight}` : item.name,
+          },
+        },
+      })),
+      shipping_address_collection: { allowed_countries: ["IN"] },
+      metadata: {
+        order_items: JSON.stringify(checkout.items),
+        customer_name: address.name,
+        customer_phone: address.phone,
+        customer_address: address.address,
+        customer_city: address.city,
+        customer_pincode: address.pincode,
+      },
+      success_url: successUrl,
+      cancel_url: cancelUrl,
+    });
+    sendJson(response, 200, { url: session.url });
+    return;
+  }
+
+  const stripeVerifyMatch = url.pathname.match(/^\/api\/checkout\/stripe-session\/([^/]+)$/);
+  if (stripeVerifyMatch && request.method === "GET") {
+    const settings = await effectivePaymentSettings();
+    if (!settings.secretKey) {
+      sendJson(response, 409, { error: "Stripe is not configured." });
+      return;
+    }
+    let sessionId;
+    try {
+      sessionId = decodeURIComponent(stripeVerifyMatch[1]);
+    } catch {
+      sendJson(response, 400, { error: "Invalid Stripe session." });
+      return;
+    }
+    const stripe = new Stripe(settings.secretKey);
+    const session = await stripe.checkout.sessions.retrieve(sessionId);
+    if (session.payment_status !== "paid") {
+      sendJson(response, 409, { error: "Payment is not complete." });
+      return;
+    }
+    const existingId = `GUR-STRIPE-${sessionId.slice(-8).toUpperCase()}`;
+    const metadata = session.metadata || {};
+    let items = [];
+    try {
+      items = JSON.parse(metadata.order_items || "[]");
+    } catch {
+      items = [];
+    }
+    const amount = session.amount_total ? session.amount_total / 100 : 0;
+    await createOrder({
+      id: existingId,
+      userId: null,
+      customer: {
+        name: metadata.customer_name || "",
+        email: session.customer_details?.email || session.customer_email || "",
+        phone: metadata.customer_phone || "",
+        address: metadata.customer_address || "",
+        city: metadata.customer_city || "",
+        pincode: metadata.customer_pincode || "",
+        state: "",
+      },
+      items,
+      subtotal: amount,
+      paymentMethod: "stripe",
+      paymentStatus: "paid",
+      status: "placed",
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      stripeSessionId: sessionId,
+    });
+    sendJson(response, 200, { orderId: existingId, status: "placed" });
+    return;
+  }
+
   if (url.pathname === "/api/admin/products" && request.method === "GET") {
     if (!await getAuthSession(request, auth, "admin", "gurcompany-admin-session")) {
       sendJson(response, 401, { error: "Sign in as a super admin to access the dashboard." });
@@ -500,8 +769,23 @@ async function handleRequest(request, response, auth) {
 function handleApiError(error, response) {
   console.error("Product API request failed:", error);
   if (!response.headersSent) {
+    if (
+      error.name === "MongoServerSelectionError" ||
+      error.name === "MongoNetworkError"
+    ) {
+      sendJson(response, 503, {
+        error: "Account service is temporarily unavailable. Check MongoDB Atlas network access and connection settings.",
+      });
+      return;
+    }
+    if (error.message?.includes("MONGODB_URI must be configured")) {
+      sendJson(response, 503, {
+        error: "Database storage is not configured. Set MONGODB_URI before using accounts.",
+      });
+      return;
+    }
     sendJson(response, error.status || 500, { error: error.status ? error.message : "The product request could not be completed." });
-  } else {
+  } else {   
     response.destroy();
   }
 }

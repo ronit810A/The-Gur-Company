@@ -4,6 +4,7 @@ import {
   Boxes,
   Check,
   CircleDollarSign,
+  CreditCard,
   LayoutDashboard,
   Leaf,
   LogOut,
@@ -53,6 +54,14 @@ function AdminDashboard({ userEmail, onLogout }) {
   const [editingId, setEditingId] = useState("");
   const [formOpen, setFormOpen] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [paymentSettings, setPaymentSettings] = useState({
+    codEnabled: true,
+    stripeEnabled: false,
+    publishableKey: "",
+    secretKey: "",
+    hasSecretKey: false,
+  });
+  const [savingPayments, setSavingPayments] = useState(false);
 
   const loadProducts = useCallback(async () => {
     try {
@@ -81,6 +90,16 @@ function AdminDashboard({ userEmail, onLogout }) {
     return () => {
       active = false;
     };
+  }, []);
+
+  useEffect(() => {
+    fetch("/api/admin/payment-settings")
+      .then(async (response) => {
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || "Payment settings could not be loaded.");
+        setPaymentSettings((current) => ({ ...current, ...result }));
+      })
+      .catch((loadError) => setError(loadError.message));
   }, []);
 
   const filteredProducts = useMemo(() => {
@@ -191,6 +210,31 @@ function AdminDashboard({ userEmail, onLogout }) {
     }
   };
 
+  const savePaymentSettings = async (event) => {
+    event.preventDefault();
+    setSavingPayments(true);
+    setError("");
+    try {
+      const response = await fetch("/api/admin/payment-settings", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          codEnabled: paymentSettings.codEnabled,
+          stripeEnabled: paymentSettings.stripeEnabled,
+          publishableKey: paymentSettings.publishableKey,
+          secretKey: paymentSettings.secretKey,
+        }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Payment settings could not be saved.");
+      setPaymentSettings((current) => ({ ...current, ...result, secretKey: "" }));
+    } catch (saveError) {
+      setError(saveError.message);
+    } finally {
+      setSavingPayments(false);
+    }
+  };
+
   const logout = async () => {
     setError("");
     try {
@@ -242,6 +286,51 @@ function AdminDashboard({ userEmail, onLogout }) {
           </div>
 
           {error && <div className="admin-alert" role="alert"><AlertTriangle size={18} />{error}</div>}
+
+          <section className="admin-payment-panel">
+            <div className="admin-panel-heading">
+              <div>
+                <h2><CreditCard size={18} /> Payment settings</h2>
+                <p>Enable Cash on Delivery and configure Stripe Checkout.</p>
+              </div>
+            </div>
+            <form className="admin-payment-form" onSubmit={savePaymentSettings}>
+              <label className="admin-payment-toggle">
+                <input
+                  type="checkbox"
+                  checked={paymentSettings.codEnabled}
+                  onChange={(event) => setPaymentSettings((current) => ({ ...current, codEnabled: event.target.checked }))}
+                />
+                <span><strong>Cash on Delivery</strong><small>Allow customers to pay when their order arrives.</small></span>
+              </label>
+              <label className="admin-payment-toggle">
+                <input
+                  type="checkbox"
+                  checked={paymentSettings.stripeEnabled}
+                  onChange={(event) => setPaymentSettings((current) => ({ ...current, stripeEnabled: event.target.checked }))}
+                />
+                <span><strong>Stripe Checkout</strong><small>Accept cards and UPI through Stripe.</small></span>
+              </label>
+              <label>Stripe publishable key
+                <input
+                  value={paymentSettings.publishableKey}
+                  onChange={(event) => setPaymentSettings((current) => ({ ...current, publishableKey: event.target.value }))}
+                  placeholder="pk_live_..."
+                />
+              </label>
+              <label>Stripe secret key
+                <input
+                  type="password"
+                  value={paymentSettings.secretKey}
+                  onChange={(event) => setPaymentSettings((current) => ({ ...current, secretKey: event.target.value }))}
+                  placeholder={paymentSettings.hasSecretKey ? "Secret key already configured" : "sk_live_..."}
+                />
+              </label>
+              <button className="admin-primary-button" type="submit" disabled={savingPayments}>
+                <Check size={17} /> {savingPayments ? "Saving…" : "Save payment settings"}
+              </button>
+            </form>
+          </section>
 
           <div className="admin-stats">
             <article className="admin-stat-card">

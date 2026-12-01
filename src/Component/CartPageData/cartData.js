@@ -67,6 +67,10 @@ export function removeCartItem(itemId) {
   return saveCartItems(readCartItems().filter((item) => item.id !== itemId));
 }
 
+export function clearCartItems() {
+  return saveCartItems([]);
+}
+
 export function updateCartQuantity(itemId, quantity) {
   if (!Number.isInteger(quantity) || quantity < 1) {
     throw new Error("Cart quantity must be at least one.");

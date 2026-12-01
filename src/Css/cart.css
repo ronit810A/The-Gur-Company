@@ -281,6 +281,21 @@ main.cart-page {
   line-height: 1.6;
 }
 
+.cart-checkout-button {
+  width: 100%;
+  min-height: 46px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 18px;
+  border-radius: 8px;
+  background: var(--color-brown);
+  color: var(--color-white);
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
 .cart-error {
   max-width: 700px;
   margin: 0 auto;

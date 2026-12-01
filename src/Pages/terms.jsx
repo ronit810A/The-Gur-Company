@@ -49,8 +49,9 @@ function Terms() {
               does not submit an order or guarantee product availability.
             </p>
             <p>
-              The website currently does not provide checkout or payment
-              processing. No purchase is completed through the cart.
+              Checkout supports Cash on Delivery and, when enabled by the store,
+              online payments through Stripe. Availability and payment status
+              depend on the selected method and payment provider.
             </p>
           </section>
 
