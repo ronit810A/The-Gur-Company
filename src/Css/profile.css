@@ -566,7 +566,7 @@ main.profile-page {
 
 .profile-content:has(.profile-orders) {
   min-height: 70vh;
-  padding-top: 58px;
+  padding-top: 137px;
 }
 
 .profile-orders-heading {
