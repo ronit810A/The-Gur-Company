@@ -50,32 +50,39 @@ function WishlistItems({ items, onItemsChange, onError }) {
         </div>
 
         <div className="wishlist-grid">
-          {items.map((item) => (
-            <article className="wishlist-card" key={item.id}>
-              <div className="wishlist-card-image">
-                {item.image ? (
-                  <img src={item.image} alt={item.name} />
-                ) : (
-                  <span><Heart size={30} /></span>
-                )}
-              </div>
-              <div className="wishlist-card-info">
-                <div>
-                  <h3>{item.name}</h3>
-                  {item.price && <p>{item.price}</p>}
-                </div>
-                <button
-                  type="button"
-                  className="wishlist-remove"
-                  aria-label={`Remove ${item.name} from wishlist`}
-                  onClick={() => handleRemove(item.id)}
+          {items.map((item) => {
+            const productPath = `/products/${encodeURIComponent(String(item.id))}`;
+            return (
+              <article className="wishlist-card" key={item.id}>
+                <Link
+                  className="wishlist-card-image"
+                  to={productPath}
+                  aria-label={`View ${item.name}`}
                 >
-                  <Trash2 size={17} />
-                  <span>Remove</span>
-                </button>
-              </div>
-            </article>
-          ))}
+                  {item.image ? (
+                    <img src={item.image} alt={item.name} />
+                  ) : (
+                    <span><Heart size={30} /></span>
+                  )}
+                </Link>
+                <div className="wishlist-card-info">
+                  <div>
+                    <h3><Link className="wishlist-product-link" to={productPath}>{item.name}</Link></h3>
+                    {item.price && <p>{item.price}</p>}
+                  </div>
+                  <button
+                    type="button"
+                    className="wishlist-remove"
+                    aria-label={`Remove ${item.name} from wishlist`}
+                    onClick={() => handleRemove(item.id)}
+                  >
+                    <Trash2 size={17} />
+                    <span>Remove</span>
+                  </button>
+                </div>
+              </article>
+            );
+          })}
         </div>
       </div>
     </section>

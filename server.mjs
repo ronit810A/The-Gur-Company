@@ -16,6 +16,7 @@ import {
   listOrders,
   listCustomerOrders,
   updateOrderStatus,
+  cancelCustomerOrder,
   getPaymentSettings,
   removeAuthSession,
   saveAuthSession,
@@ -163,6 +164,8 @@ function validateCheckoutAddress(payload) {
     payload.address.trim().length > 300 ||
     typeof payload.city !== "string" ||
     !payload.city.trim() ||
+    payload.city.trim().length > 100 ||
+    (typeof payload.state === "string" && payload.state.trim().length > 100) ||
     typeof payload.pincode !== "string" ||
     !/^\d{6}$/.test(payload.pincode.trim())
   ) {
@@ -441,6 +444,38 @@ async function handleRequest(request, response, auth) {
     return;
   }
 
+  const customerOrderCancelMatch = url.pathname.match(/^\/api\/auth\/orders\/([^/]+)\/cancel$/);
+  if (customerOrderCancelMatch && request.method === "POST") {
+    const session = await getAuthSession(request, auth, "customer", "gurcompany-user-session");
+    if (!session) {
+      sendJson(response, 401, { error: "Sign in to cancel an order." });
+      return;
+    }
+    let orderId;
+    try {
+      orderId = decodeURIComponent(customerOrderCancelMatch[1]);
+    } catch {
+      sendJson(response, 400, { error: "Invalid order ID." });
+      return;
+    }
+    const account = await findUserById(session.userId);
+    if (!account || account.role !== "customer") {
+      sendJson(response, 404, { error: "Customer account not found." });
+      return;
+    }
+    const result = await cancelCustomerOrder(orderId, account.id, account.email);
+    if (!result) {
+      sendJson(response, 404, { error: "Order not found." });
+      return;
+    }
+    if (result.conflict) {
+      sendJson(response, 409, { error: "This order can no longer be cancelled." });
+      return;
+    }
+    sendJson(response, 200, result.order);
+    return;
+  }
+
   if (url.pathname === "/api/admin/session" && request.method === "GET") {
     const session = await getAuthSession(request, auth, "admin", "gurcompany-admin-session");
     sendJson(response, 200, { authenticated: Boolean(session), email: session?.email || null });
@@ -612,13 +647,16 @@ async function handleRequest(request, response, auth) {
           unit_amount: Math.round(item.price * 100),
           product_data: {
             name: item.packageWeight ? `${item.name} — ${item.packageWeight}` : item.name,
+            metadata: {
+              product_id: item.productId,
+              package_weight: item.packageWeight,
+            },
           },
         },
       })),
       shipping_address_collection: { allowed_countries: ["IN"] },
       metadata: {
         user_id: customer?.role === "customer" ? customer.id : "",
-        order_items: JSON.stringify(checkout.items),
         customer_name: address.name,
         customer_phone: address.phone,
         customer_address: address.address,
@@ -654,11 +692,30 @@ async function handleRequest(request, response, auth) {
     }
     const existingId = `GUR-STRIPE-${sessionId.slice(-8).toUpperCase()}`;
     const metadata = session.metadata || {};
-    let items = [];
-    try {
-      items = JSON.parse(metadata.order_items || "[]");
-    } catch {
-      items = [];
+    const stripeLineItems = await stripe.checkout.sessions.listLineItems(sessionId, {
+      limit: 100,
+      expand: ["data.price.product"],
+    });
+    const items = stripeLineItems.data.map((lineItem) => {
+      const product = typeof lineItem.price?.product === "object"
+        ? lineItem.price.product
+        : null;
+      const quantity = lineItem.quantity || 1;
+      const amountPerItem = lineItem.price?.unit_amount ??
+        (lineItem.amount_subtotal ? lineItem.amount_subtotal / quantity : 0);
+      return {
+        productId: product?.metadata?.product_id || product?.id || lineItem.id,
+        name: product?.name || lineItem.description || "Product",
+        packageWeight: product?.metadata?.package_weight || "",
+        price: amountPerItem / 100,
+        quantity,
+      };
+    });
+    if (items.length === 0) {
+      sendJson(response, 409, {
+        error: "Payment was received, but the order items could not be verified. Please contact the store with your Stripe receipt.",
+      });
+      return;
     }
     const amount = session.amount_total ? session.amount_total / 100 : 0;
     await createOrder({
@@ -831,6 +888,20 @@ async function handleRequest(request, response, auth) {
 function handleApiError(error, response) {
   console.error("Product API request failed:", error);
   if (!response.headersSent) {
+    if (typeof error.type === "string" && error.type.startsWith("Stripe")) {
+      let message = "Stripe could not complete the checkout. Check the Stripe dashboard and try again.";
+      if (error.type === "StripeAuthenticationError") {
+        message = "Stripe rejected the configured secret key. Check the key in admin payment settings.";
+      } else if (error.type === "StripeInvalidRequestError" || error.type === "StripePermissionError") {
+        message = `Stripe rejected the checkout request: ${error.message}`;
+      } else if (error.type === "StripeConnectionError") {
+        message = "The store could not connect to Stripe. Please try again shortly.";
+      } else if (error.type === "StripeRateLimitError") {
+        message = "Stripe is receiving too many requests. Please try again shortly.";
+      }
+      sendJson(response, 502, { error: message });
+      return;
+    }
     if (
       error.name === "MongoServerSelectionError" ||
       error.name === "MongoNetworkError"

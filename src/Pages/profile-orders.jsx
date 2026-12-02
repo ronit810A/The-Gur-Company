@@ -6,6 +6,7 @@ import {
   PackageCheck,
   ShoppingBag,
   Truck,
+  XCircle,
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { readAuthResponse } from "../Component/AuthPageData/authApi";
@@ -29,8 +30,28 @@ function ProfileOrders() {
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [cancelError, setCancelError] = useState("");
+  const [cancellingOrderId, setCancellingOrderId] = useState("");
   const activeOrders = orders.filter((order) => !["delivered", "cancelled"].includes(order.status));
   const deliveredOrders = orders.filter((order) => order.status === "delivered");
+
+  const cancelOrder = async (order) => {
+    if (!window.confirm(`Cancel order ${order.id}? This action cannot be undone.`)) return;
+    setCancelError("");
+    setCancellingOrderId(order.id);
+    try {
+      const response = await fetch(`/api/auth/orders/${encodeURIComponent(order.id)}/cancel`, {
+        method: "POST",
+      });
+      const result = await readAuthResponse(response);
+      if (!response.ok) throw new Error(result.error || "This order could not be cancelled.");
+      setOrders((current) => current.map((item) => item.id === order.id ? result : item));
+    } catch (cancelRequestError) {
+      setCancelError(cancelRequestError.message);
+    } finally {
+      setCancellingOrderId("");
+    }
+  };
 
   useEffect(() => {
     let active = true;
@@ -87,6 +108,8 @@ function ProfileOrders() {
                 </div>
               </div>
             )}
+
+            {cancelError && <p className="profile-order-cancel-error" role="alert">{cancelError}</p>}
 
             {loading ? (
               <div className="profile-order-loading" role="status">Loading your orders...</div>
@@ -157,6 +180,17 @@ function ProfileOrders() {
                     <footer>
                       <span className="profile-order-payment"><CreditCard size={16} />{order.paymentMethod === "cod" ? "Cash on Delivery" : "Online payment"}</span>
                       <strong><span>Order total</span><b>{formatPrice(order.subtotal)}</b></strong>
+                      {["placed", "confirmed", "packed"].includes(order.status || "placed") && (
+                        <button
+                          className="profile-order-cancel-button"
+                          type="button"
+                          onClick={() => cancelOrder(order)}
+                          disabled={cancellingOrderId === order.id}
+                        >
+                          <XCircle size={15} />
+                          {cancellingOrderId === order.id ? "Cancelling..." : "Cancel order"}
+                        </button>
+                      )}
                     </footer>
                   </article>
                 ))}

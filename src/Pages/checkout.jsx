@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { useLocation } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { CheckCircle2, CreditCard, IndianRupee, Truck } from "lucide-react";
 import {
   clearCartItems,
@@ -21,18 +21,25 @@ const emptyAddress = {
 
 function Checkout() {
   const location = useLocation();
+  const navigate = useNavigate();
   const isSuccess = location.pathname === "/checkout/success";
-  const [items, setItems] = useState([]);
+  const stripeSessionId = new URLSearchParams(location.search).get("session_id");
+  const [items] = useState(readCartItems);
   const [address, setAddress] = useState(emptyAddress);
   const [paymentMethods, setPaymentMethods] = useState({ codEnabled: true, stripeEnabled: false });
   const [paymentMethod, setPaymentMethod] = useState("cod");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [orderId, setOrderId] = useState("");
-  const [codPlaced, setCodPlaced] = useState(false);
+  const [orderPlaced, setOrderPlaced] = useState(false);
 
   useEffect(() => {
-    setItems(readCartItems());
+    if (!orderPlaced) return undefined;
+    const redirectTimer = window.setTimeout(() => navigate("/profile/orders"), 2500);
+    return () => window.clearTimeout(redirectTimer);
+  }, [navigate, orderPlaced]);
+
+  useEffect(() => {
     fetch("/api/checkout/config")
       .then(async (response) => {
         const result = await response.json();
@@ -58,20 +65,25 @@ function Checkout() {
       .catch(() => {});
 
     if (isSuccess) {
-      const sessionId = new URLSearchParams(location.search).get("session_id");
-      if (sessionId) {
-        fetch(`/api/checkout/stripe-session/${encodeURIComponent(sessionId)}`)
+      if (stripeSessionId) {
+        fetch(`/api/checkout/stripe-session/${encodeURIComponent(stripeSessionId)}`)
           .then(async (response) => {
             const result = await response.json();
             if (!response.ok) throw new Error(result.error || "Payment could not be verified.");
             setOrderId(result.orderId);
             clearCartItems();
-            setCodPlaced(true);
+            setOrderPlaced(true);
           })
           .catch((verifyError) => setError(verifyError.message));
       }
     }
-  }, [isSuccess, location.search]);
+  }, [isSuccess, stripeSessionId]);
+
+  const verificationError = error || (
+    isSuccess && !stripeSessionId
+      ? "Stripe did not return a payment reference. Please contact the store if you were charged."
+      : ""
+  );
 
   const subtotal = useMemo(() => {
     try {
@@ -109,6 +121,7 @@ function Checkout() {
 
       setOrderId(result.orderId);
       clearCartItems();
+      setOrderPlaced(true);
     } catch (submitError) {
       setError(submitError.message);
     } finally {
@@ -121,17 +134,27 @@ function Checkout() {
       <main className="checkout-page">
         <section className="checkout-success">
           <span className="checkout-success-icon"><CheckCircle2 size={34} /></span>
-          <p className="checkout-eyebrow">PAYMENT CONFIRMED</p>
-          <h1>Thank you for your order.</h1>
+          <p className="checkout-eyebrow">
+            {verificationError ? "PAYMENT STATUS" : orderPlaced ? "ORDER CONFIRMED" : "VERIFYING PAYMENT"}
+          </p>
+          <h1>{verificationError ? "We couldn’t confirm your order." : "Thank you for your order."}</h1>
           {orderId && <p className="checkout-order-id">Order: <strong>{orderId}</strong></p>}
-          {error && <p className="checkout-error" role="alert">{error}</p>}
-          {!error && !orderId && <p>Verifying your payment…</p>}
+          {verificationError && <p className="checkout-error" role="alert">{verificationError}</p>}
+          {!verificationError && !orderId && <p>Verifying your payment…</p>}
+          {orderPlaced && (
+            <>
+              <p className="checkout-redirect-note">Your order is confirmed. Opening My Orders shortly…</p>
+              <button className="checkout-primary-button checkout-orders-button" type="button" onClick={() => navigate("/profile/orders")}>
+                View my orders
+              </button>
+            </>
+          )}
         </section>
       </main>
     );
   }
 
-  if (codPlaced) {
+  if (orderPlaced) {
     return (
       <main className="checkout-page">
         <section className="checkout-success">
@@ -139,6 +162,10 @@ function Checkout() {
           <p className="checkout-eyebrow">ORDER CONFIRMED</p>
           <h1>Your COD order has been placed.</h1>
           <p className="checkout-order-id">Order: <strong>{orderId}</strong></p>
+          <p className="checkout-redirect-note">Opening My Orders shortly…</p>
+          <button className="checkout-primary-button checkout-orders-button" type="button" onClick={() => navigate("/profile/orders")}>
+            View my orders
+          </button>
         </section>
       </main>
     );

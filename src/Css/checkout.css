@@ -235,6 +235,18 @@
   color: #706d66;
 }
 
+.checkout-redirect-note {
+  margin: 18px 0 0;
+  color: #706d66;
+  font-size: 13px;
+}
+
+.checkout-orders-button {
+  max-width: 240px;
+  margin-top: 14px;
+  padding: 0 18px;
+}
+
 @media (max-width: 850px) {
   .checkout-layout {
     grid-template-columns: 1fr;

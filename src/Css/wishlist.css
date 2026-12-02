@@ -144,11 +144,24 @@ main.wishlist-page {
   place-items: center;
   color: var(--color-heading);
   background: var(--color-white);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.wishlist-card-image:focus-visible,
+.wishlist-product-link:focus-visible {
+  outline: 2px solid var(--color-heading);
+  outline-offset: 3px;
 }
 
 .wishlist-card-image img {
     width: 90%;
     object-fit: cover;
+    transition: transform .25s ease;
+}
+
+.wishlist-card:hover .wishlist-card-image img {
+  transform: scale(1.04);
 }
 
 .wishlist-card-info {
@@ -161,9 +174,17 @@ main.wishlist-page {
 
 .wishlist-card-info h3 {
   margin: 0;
-  color: var(--color-brown);
   font-size: 16px;
   font-weight: 700;
+}
+
+.wishlist-product-link {
+  color: var(--color-brown);
+  text-decoration: none;
+}
+
+.wishlist-product-link:hover {
+  color: var(--color-heading);
 }
 
 .wishlist-card-info p {
