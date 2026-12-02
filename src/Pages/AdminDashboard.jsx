@@ -46,9 +46,19 @@ async function fetchProducts() {
   return result;
 }
 
+async function fetchOrders() {
+  const response = await fetch("/api/admin/orders");
+  const result = await response.json();
+  if (!response.ok) throw new Error(result.error || "Orders could not be loaded.");
+  if (!Array.isArray(result)) throw new Error("Order data is in an unexpected format.");
+  return result;
+}
+
 function AdminDashboard({ userEmail, onLogout }) {
   const [products, setProducts] = useState([]);
+  const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [ordersLoading, setOrdersLoading] = useState(true);
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("all");
@@ -92,6 +102,29 @@ function AdminDashboard({ userEmail, onLogout }) {
 
     return () => {
       active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    const loadOrders = () => {
+      fetchOrders()
+        .then((items) => {
+          if (active) setOrders(items);
+        })
+        .catch((loadError) => {
+          if (active) setError(loadError.message);
+        })
+        .finally(() => {
+          if (active) setOrdersLoading(false);
+        });
+    };
+
+    loadOrders();
+    const refreshInterval = window.setInterval(loadOrders, 15000);
+    return () => {
+      active = false;
+      window.clearInterval(refreshInterval);
     };
   }, []);
 
@@ -210,6 +243,22 @@ function AdminDashboard({ userEmail, onLogout }) {
       setProducts((current) => current.filter((item) => item.id !== product.id));
     } catch (deleteError) {
       setError(deleteError.message);
+    }
+  };
+
+  const updateOrderStatus = async (orderId, status) => {
+    setError("");
+    try {
+      const response = await fetch(`/api/admin/orders/${encodeURIComponent(orderId)}/status`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Order status could not be updated.");
+      setOrders((current) => current.map((order) => order.id === orderId ? result : order));
+    } catch (statusError) {
+      setError(statusError.message);
     }
   };
 
@@ -354,6 +403,12 @@ function AdminDashboard({ userEmail, onLogout }) {
               <small>Across all categories</small>
             </article>
             <article className="admin-stat-card">
+              <span className="admin-stat-icon icon-green"><Boxes size={19} /></span>
+              <span className="admin-stat-label">Orders placed</span>
+              <strong>{orders.length}</strong>
+              <small>Cash on Delivery and Stripe</small>
+            </article>
+            <article className="admin-stat-card">
               <span className="admin-stat-icon icon-green"><Check size={19} /></span>
               <span className="admin-stat-label">Active products</span>
               <strong>{activeCount}</strong>
@@ -372,6 +427,66 @@ function AdminDashboard({ userEmail, onLogout }) {
               <small>Retail value of inventory</small>
             </article>
           </div>
+
+          <section className="admin-orders-panel">
+            <div className="admin-panel-heading">
+              <div>
+                <h2>Recent orders <span>{orders.length}</span></h2>
+                <p>New customer orders appear here automatically.</p>
+              </div>
+            </div>
+            {ordersLoading ? (
+              <div className="admin-empty-state">Loading orders…</div>
+            ) : orders.length === 0 ? (
+              <div className="admin-empty-state">No orders have been placed yet.</div>
+            ) : (
+              <div className="admin-table-wrap">
+                <table className="admin-table admin-orders-table">
+                  <thead>
+                    <tr><th>ORDER</th><th>CUSTOMER</th><th>ITEMS</th><th>TOTAL</th><th>PAYMENT</th><th>STATUS</th></tr>
+                  </thead>
+                  <tbody>
+                    {orders.map((order) => (
+                      <tr key={order.id}>
+                        <td>
+                          <strong>{order.id}</strong>
+                          <small>{new Date(order.createdAt).toLocaleString("en-IN")}</small>
+                        </td>
+                        <td>
+                          <strong>{order.customer?.name || "Customer"}</strong>
+                          <small>{order.customer?.phone || ""}</small>
+                        </td>
+                        <td>
+                          {(order.items || []).map((item) => (
+                            <div key={`${order.id}-${item.productId}-${item.packageWeight}`}>
+                              {item.name}{item.packageWeight ? ` · ${item.packageWeight}` : ""} × {item.quantity}
+                            </div>
+                          ))}
+                        </td>
+                        <td className="admin-price">{formatPrice(order.subtotal)}</td>
+                        <td><span className="admin-category-tag">{order.paymentMethod === "cod" ? "Cash on Delivery" : "Stripe"}</span></td>
+                        <td>
+                          <select
+                            className="admin-order-status-select"
+                            value={order.status || "placed"}
+                            onChange={(event) => updateOrderStatus(order.id, event.target.value)}
+                            aria-label={`Update status for order ${order.id}`}
+                          >
+                            <option value="placed">Placed</option>
+                            <option value="confirmed">Confirmed</option>
+                            <option value="packed">Packed</option>
+                            <option value="shipped">Shipped</option>
+                            <option value="delivered">Delivered</option>
+                            <option value="cancelled">Cancelled</option>
+                          </select>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
 
           <section className="admin-products-panel">
             <div className="admin-panel-heading">

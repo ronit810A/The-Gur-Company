@@ -28,6 +28,7 @@ import Wishlist from "./Pages/wishlist";
 import Cart from "./Pages/cart";
 import Checkout from "./Pages/checkout";
 import Profile from "./Pages/profile";
+import ProfileOrders from "./Pages/profile-orders";
 import Signup from "./Pages/signup";
 import Login from "./Pages/login";
 import AdminDashboard from "./Pages/AdminDashboard";
@@ -249,6 +250,16 @@ function App() {
               : authState.user
               ? <Profile onLogout={handleLogout} />
               : <Navigate to="/signup" replace />
+          }
+        />
+        <Route
+          path="/profile/orders"
+          element={
+            authState.loading
+              ? accountLoading
+              : authState.user
+              ? <ProfileOrders />
+              : <Navigate to="/login" replace state={{ from: "/profile/orders" }} />
           }
         />
         <Route

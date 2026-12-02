@@ -13,6 +13,9 @@ import {
   findUserById,
   listProducts,
   listStorefrontProducts,
+  listOrders,
+  listCustomerOrders,
+  updateOrderStatus,
   getPaymentSettings,
   removeAuthSession,
   saveAuthSession,
@@ -423,6 +426,21 @@ async function handleRequest(request, response, auth) {
     return;
   }
 
+  if (url.pathname === "/api/auth/orders" && request.method === "GET") {
+    const session = await getAuthSession(request, auth, "customer", "gurcompany-user-session");
+    if (!session) {
+      sendJson(response, 401, { error: "Sign in to view your orders." });
+      return;
+    }
+    const account = await findUserById(session.userId);
+    if (!account || account.role !== "customer") {
+      sendJson(response, 404, { error: "Customer account not found." });
+      return;
+    }
+    sendJson(response, 200, await listCustomerOrders(account.id, account.email));
+    return;
+  }
+
   if (url.pathname === "/api/admin/session" && request.method === "GET") {
     const session = await getAuthSession(request, auth, "admin", "gurcompany-admin-session");
     sendJson(response, 200, { authenticated: Boolean(session), email: session?.email || null });
@@ -544,9 +562,11 @@ async function handleRequest(request, response, auth) {
     }
     const address = validateCheckoutAddress(payload);
     const checkout = await calculateCheckoutItems(payload.items);
+    const customerSession = await getAuthSession(request, auth, "customer", "gurcompany-user-session");
+    const customer = customerSession ? await findUserById(customerSession.userId) : null;
     const order = {
       id: `GUR-${randomUUID().slice(0, 8).toUpperCase()}`,
-      userId: null,
+      userId: customer?.role === "customer" ? customer.id : null,
       customer: address,
       items: checkout.items,
       subtotal: checkout.subtotal,
@@ -555,6 +575,7 @@ async function handleRequest(request, response, auth) {
       status: "placed",
       createdAt: new Date(),
       updatedAt: new Date(),
+      tracking: [{ status: "placed", at: new Date() }],
     };
     await createOrder(order);
     sendJson(response, 201, { orderId: order.id, status: order.status });
@@ -574,6 +595,8 @@ async function handleRequest(request, response, auth) {
     }
     const address = validateCheckoutAddress(payload);
     const checkout = await calculateCheckoutItems(payload.items);
+    const customerSession = await getAuthSession(request, auth, "customer", "gurcompany-user-session");
+    const customer = customerSession ? await findUserById(customerSession.userId) : null;
     const origin = isSecureRequest(request) ? "https" : "http";
     const host = request.headers["x-forwarded-host"] || request.headers.host;
     const successUrl = `${origin}://${host}/checkout/success?session_id={CHECKOUT_SESSION_ID}`;
@@ -594,6 +617,7 @@ async function handleRequest(request, response, auth) {
       })),
       shipping_address_collection: { allowed_countries: ["IN"] },
       metadata: {
+        user_id: customer?.role === "customer" ? customer.id : "",
         order_items: JSON.stringify(checkout.items),
         customer_name: address.name,
         customer_phone: address.phone,
@@ -639,7 +663,7 @@ async function handleRequest(request, response, auth) {
     const amount = session.amount_total ? session.amount_total / 100 : 0;
     await createOrder({
       id: existingId,
-      userId: null,
+      userId: metadata.user_id || null,
       customer: {
         name: metadata.customer_name || "",
         email: session.customer_details?.email || session.customer_email || "",
@@ -656,6 +680,7 @@ async function handleRequest(request, response, auth) {
       status: "placed",
       createdAt: new Date(),
       updatedAt: new Date(),
+      tracking: [{ status: "placed", at: new Date() }],
       stripeSessionId: sessionId,
     });
     sendJson(response, 200, { orderId: existingId, status: "placed" });
@@ -668,6 +693,43 @@ async function handleRequest(request, response, auth) {
       return;
     }
     sendJson(response, 200, await listProducts());
+    return;
+  }
+
+  if (url.pathname === "/api/admin/orders" && request.method === "GET") {
+    if (!await getAuthSession(request, auth, "admin", "gurcompany-admin-session")) {
+      sendJson(response, 401, { error: "Sign in as a super admin to access the dashboard." });
+      return;
+    }
+    sendJson(response, 200, await listOrders());
+    return;
+  }
+
+  const adminOrderStatusMatch = url.pathname.match(/^\/api\/admin\/orders\/([^/]+)\/status$/);
+  if (adminOrderStatusMatch && request.method === "PUT") {
+    if (!await getAuthSession(request, auth, "admin", "gurcompany-admin-session")) {
+      sendJson(response, 401, { error: "Sign in as a super admin to update orders." });
+      return;
+    }
+    let orderId;
+    try {
+      orderId = decodeURIComponent(adminOrderStatusMatch[1]);
+    } catch {
+      sendJson(response, 400, { error: "Invalid order ID." });
+      return;
+    }
+    const payload = await readRequestBody(request);
+    const allowedStatuses = new Set(["placed", "confirmed", "packed", "shipped", "delivered", "cancelled"]);
+    if (!payload || !allowedStatuses.has(payload.status)) {
+      sendJson(response, 400, { error: "Choose a valid order status." });
+      return;
+    }
+    const order = await updateOrderStatus(orderId, payload.status);
+    if (!order) {
+      sendJson(response, 404, { error: "Order not found." });
+      return;
+    }
+    sendJson(response, 200, order);
     return;
   }
 

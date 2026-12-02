@@ -24,7 +24,7 @@ function CartSummary({ subtotal }) {
         Shipping is included in this demonstration checkout.
       </p>
       <Link className="cart-checkout-button" to="/checkout">
-        Proceed to checkout
+        Place order
       </Link>
     </aside>
   );
