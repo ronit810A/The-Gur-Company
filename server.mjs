@@ -1,5 +1,5 @@
 import { createServer } from "node:http";
-import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import {
@@ -9,7 +9,6 @@ import {
   createOrder,
   deleteProduct,
   findAuthSession,
-  findProductById,
   findUserByEmail,
   findUserById,
   listProducts,
@@ -37,25 +36,6 @@ const productImageLimit = 2.5 * 1024 * 1024;
 function sendJson(response, status, value, headers = {}) {
   response.writeHead(status, { ...headers, "Content-Type": "application/json; charset=utf-8" });
   response.end(JSON.stringify(value));
-}
-
-export function productWithImageUrl(product) {
-  const { imageVersion, ...publicProduct } = product;
-  if (typeof product.image !== "string" || !product.image.startsWith("data:image/")) {
-    return publicProduct;
-  }
-  const version = imageVersion || "legacy";
-  return {
-    ...publicProduct,
-    image: `/api/products/${encodeURIComponent(product.id)}/image?v=${version}`,
-  };
-}
-
-function isProductImageReference(image, productId) {
-  const prefix = `/api/products/${encodeURIComponent(productId)}/image?v=`;
-  return typeof image === "string" &&
-    image.startsWith(prefix) &&
-    /^(?:legacy|[a-f0-9]{12})$/.test(image.slice(prefix.length));
 }
 
 function readCookie(request, name) {
@@ -136,7 +116,7 @@ async function calculateCheckoutItems(payloadItems) {
   if (!Array.isArray(payloadItems) || payloadItems.length === 0) {
     throw Object.assign(new Error("Your cart is empty."), { status: 400 });
   }
-  const products = await listStorefrontProducts({ imageReferences: true });
+  const products = await listStorefrontProducts();
   const productById = new Map(products.map((product) => [product.id, product]));
   let subtotal = 0;
   const items = payloadItems.map((item) => {
@@ -804,7 +784,7 @@ async function handleRequest(request, response, auth) {
       sendJson(response, 401, { error: "Sign in as a super admin to access the dashboard." });
       return;
     }
-    sendJson(response, 200, (await listProducts({ imageReferences: true })).map(productWithImageUrl));
+    sendJson(response, 200, await listProducts());
     return;
   }
 
@@ -850,44 +830,8 @@ async function handleRequest(request, response, auth) {
     return;
   }
 
-  const productImageMatch = url.pathname.match(/^\/api\/products\/([^/]+)\/image$/);
-  if (productImageMatch && request.method === "GET") {
-    let productId;
-    try {
-      productId = decodeURIComponent(productImageMatch[1]);
-    } catch {
-      sendJson(response, 400, { error: "Product ID is invalid." });
-      return;
-    }
-
-    const product = await findProductById(productId);
-    const adminSession = product?.status !== "active" &&
-      await getAuthSession(request, auth, "admin", "gurcompany-admin-session");
-    const imageMatch = product?.image?.match(/^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/]+={0,2})$/);
-    const imageVersion = product?.imageVersion || "legacy";
-    if (
-      !product ||
-      (product.status !== "active" && !adminSession) ||
-      !imageMatch ||
-      url.searchParams.get("v") !== imageVersion
-    ) {
-      sendJson(response, 404, { error: "Product image not found." });
-      return;
-    }
-
-    response.writeHead(200, {
-      "Content-Type": imageMatch[1],
-      "Cache-Control": product.status === "active"
-        ? "public, max-age=31536000, immutable"
-        : "private, no-store",
-      "X-Content-Type-Options": "nosniff",
-    });
-    response.end(Buffer.from(imageMatch[2], "base64"));
-    return;
-  }
-
   if (url.pathname === "/api/products" && request.method === "GET") {
-    sendJson(response, 200, (await listStorefrontProducts({ imageReferences: true })).map(productWithImageUrl));
+    sendJson(response, 200, await listStorefrontProducts());
     return;
   }
 
@@ -916,12 +860,9 @@ async function handleRequest(request, response, auth) {
       status: payload.status || "active",
       description: (payload.description || "").trim(),
       image: (payload.image || "").trim(),
-      imageVersion: payload.image?.startsWith("data:image/")
-        ? createHash("sha256").update(payload.image).digest("hex").slice(0, 12)
-        : "",
       packages: payload.packages || [],
     };
-    sendJson(response, 201, productWithImageUrl(await createProduct(product)));
+    sendJson(response, 201, await createProduct(product));
     return;
   }
 
@@ -953,13 +894,8 @@ async function handleRequest(request, response, auth) {
       stock: payload.stock,
       status: payload.status || "active",
       description: (payload.description || "").trim(),
+      image: (payload.image || "").trim(),
     };
-    if (!isProductImageReference(payload.image, productId)) {
-      changes.image = (payload.image || "").trim();
-      changes.imageVersion = changes.image.startsWith("data:image/")
-        ? createHash("sha256").update(changes.image).digest("hex").slice(0, 12)
-        : "";
-    }
     if (payload.packages !== undefined) {
       changes.packages = payload.packages;
     }
@@ -968,7 +904,7 @@ async function handleRequest(request, response, auth) {
       sendJson(response, 404, { error: "Product not found." });
       return;
     }
-    sendJson(response, 200, productWithImageUrl(updatedProduct));
+    sendJson(response, 200, updatedProduct);
     return;
   }
 

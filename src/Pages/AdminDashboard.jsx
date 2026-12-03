@@ -609,7 +609,7 @@ function AdminDashboard({ userEmail, onLogout }) {
                           <div className="admin-product-name">
                             <span className="admin-product-thumb">
                               {product.image
-                                ? <img src={product.image} alt="" loading="lazy" decoding="async" />
+                                ? <img src={product.image} alt="" />
                                 : <Package size={18} />}
                             </span>
                             <span><strong>{product.name}</strong><small>{product.description || "No description"}</small></span>

@@ -5,7 +5,7 @@ import BannerArow from "../assets/banner-arow.png"
 import Line from "../assets/Line 210.png"
 import Vector from "../assets/Vector.png"
 import BannerCard from "../assets/image.png"
-import BannerImg from "../assets/banner-image.jpg"
+import BannerImg from "../assets/Banner Image.png"
 import BannerImg2 from "../assets/image 7.png"
 
 import Quality01 from "../assets/quality01.png"

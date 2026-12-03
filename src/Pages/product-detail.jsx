@@ -3,8 +3,8 @@ import { Alert, Container, Spinner } from "react-bootstrap";
 import { Link, useParams } from "react-router-dom";
 import CartButton from "../Component/CartPageData/CartButton";
 import PowderImage from "../assets/curated-bg-05.png";
-import JaggeryBlockImage from "../assets/jaggery-block.jpg";
-import JaggerySyrupImage from "../assets/jaggery-syrup.jpg";
+import JaggeryBlockImage from "../assets/Jaggery Block.png";
+import JaggerySyrupImage from "../assets/jaggery-syrup.png";
 import WishlistButton from "../Component/WishlistPageData/WishlistButton";
 import "../Css/powder.css";
 import "../Css/product-detail.css";
@@ -83,7 +83,7 @@ function ProductDetail() {
         {product && !loading && (
           <section className="product-detail-content">
             <div className="product-detail-image-wrap">
-              <img src={image} alt={product.name} loading="eager" fetchPriority="high" decoding="async" />
+              <img src={image} alt={product.name} />
             </div>
 
             <div className="product-detail-info">

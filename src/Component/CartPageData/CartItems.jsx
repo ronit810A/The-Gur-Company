@@ -79,7 +79,7 @@ function CartItems({ items, onItemsChange, onError }) {
             {items.map((item) => (
               <article className="cart-item" key={item.id}>
                 <div className="cart-item-image">
-                  {item.image && <img src={item.image} alt={item.name} loading="lazy" decoding="async" />}
+                  {item.image && <img src={item.image} alt={item.name} />}
                 </div>
                 <div className="cart-item-details">
                   <h3>{item.name}</h3>

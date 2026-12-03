@@ -60,7 +60,7 @@ function BannerSection() {
 
                 <div className="col-lg-6">
                     <div className="banner-img">
-                        <img src={BannerImg} alt="" className="banner-img-1" loading="eager" fetchPriority="high" decoding="async" />
+                        <img src={BannerImg} alt="" className="banner-img-1" />
                     </div>
                 </div>
 

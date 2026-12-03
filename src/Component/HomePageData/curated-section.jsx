@@ -11,8 +11,8 @@ import { IoIosArrowForward, IoIosArrowBack } from "react-icons/io";
 
 import { QualityArow } from "../images";
 import PowderImage from "../../assets/curated-bg-05.png";
-import JaggeryBlockImage from "../../assets/jaggery-block.jpg";
-import JaggerySyrupImage from "../../assets/jaggery-syrup.jpg";
+import JaggeryBlockImage from "../../assets/Jaggery Block.png";
+import JaggerySyrupImage from "../../assets/jaggery-syrup.png";
 
 const Slider = SliderModule.default || SliderModule;
 const categoryImages = {
@@ -151,8 +151,6 @@ function CuratedSection({ heading = "Curated for Discerning Palates", descriptio
                                         src={item.img}
                                         alt={item.name}
                                         className="curater-img"
-                                        loading="lazy"
-                                        decoding="async"
                                     />
 
                                     <div className="curater-arrow">

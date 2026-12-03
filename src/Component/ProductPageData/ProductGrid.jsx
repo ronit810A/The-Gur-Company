@@ -2,8 +2,8 @@ import { useEffect, useState } from "react";
 import { Alert, Card, Col, Container, Row, Spinner } from "react-bootstrap";
 import { Link, useSearchParams } from "react-router-dom";
 import PowderImage from "../../assets/curated-bg-05.png";
-import JaggeryBlockImage from "../../assets/jaggery-block.jpg";
-import JaggerySyrupImage from "../../assets/jaggery-syrup.jpg";
+import JaggeryBlockImage from "../../assets/Jaggery Block.png";
+import JaggerySyrupImage from "../../assets/jaggery-syrup.png";
 import WishlistButton from "../WishlistPageData/WishlistButton";
 import CartButton from "../CartPageData/CartButton";
 
@@ -97,7 +97,7 @@ function ProductGrid({ category, sectionId, eyebrow, title = "Choose Your Favour
                     className="product-card-image-link"
                     aria-label={`View ${item.name}`}
                   >
-                    <img src={image} className="product-img" alt={item.name} loading="lazy" decoding="async" />
+                    <img src={image} className="product-img" alt={item.name} />
                   </Link>
                   <Card.Body className="text-center">
                     <Link to={productPath} className="product-card-title-link">
