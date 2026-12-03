@@ -1,5 +1,5 @@
 import { createServer } from "node:http";
-import { randomBytes, randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import {
@@ -9,6 +9,7 @@ import {
   createOrder,
   deleteProduct,
   findAuthSession,
+  findProductById,
   findUserByEmail,
   findUserById,
   listProducts,
@@ -30,11 +31,31 @@ import Stripe from "stripe";
 const port = Number(process.env.API_PORT || 3001);
 const categories = new Set(["powder", "block", "syrup"]);
 const statuses = new Set(["active", "draft"]);
-const bodyLimit = 1024 * 1024;
+const bodyLimit = 4 * 1024 * 1024;
+const productImageLimit = 2.5 * 1024 * 1024;
 
 function sendJson(response, status, value, headers = {}) {
   response.writeHead(status, { ...headers, "Content-Type": "application/json; charset=utf-8" });
   response.end(JSON.stringify(value));
+}
+
+export function productWithImageUrl(product) {
+  const { imageVersion, ...publicProduct } = product;
+  if (typeof product.image !== "string" || !product.image.startsWith("data:image/")) {
+    return publicProduct;
+  }
+  const version = imageVersion || "legacy";
+  return {
+    ...publicProduct,
+    image: `/api/products/${encodeURIComponent(product.id)}/image?v=${version}`,
+  };
+}
+
+function isProductImageReference(image, productId) {
+  const prefix = `/api/products/${encodeURIComponent(productId)}/image?v=`;
+  return typeof image === "string" &&
+    image.startsWith(prefix) &&
+    /^(?:legacy|[a-f0-9]{12})$/.test(image.slice(prefix.length));
 }
 
 function readCookie(request, name) {
@@ -115,7 +136,7 @@ async function calculateCheckoutItems(payloadItems) {
   if (!Array.isArray(payloadItems) || payloadItems.length === 0) {
     throw Object.assign(new Error("Your cart is empty."), { status: 400 });
   }
-  const products = await listStorefrontProducts();
+  const products = await listStorefrontProducts({ imageReferences: true });
   const productById = new Map(products.map((product) => [product.id, product]));
   let subtotal = 0;
   const items = payloadItems.map((item) => {
@@ -204,6 +225,53 @@ function readRequestBody(request) {
   });
 }
 
+export function validateProductImage(image) {
+  if (image === undefined || image === "") return "";
+  if (typeof image !== "string") {
+    return "Product image must be a URL or a supported image upload.";
+  }
+
+  if (image.startsWith("data:")) {
+    const upload = image.match(/^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/]+={0,2})$/);
+    if (!upload) {
+      return "Product image must be a JPG, PNG, or WebP upload.";
+    }
+
+    const imageBytes = Buffer.from(upload[2], "base64");
+    if (
+      imageBytes.length === 0 ||
+      imageBytes.length > productImageLimit ||
+      imageBytes.toString("base64") !== upload[2]
+    ) {
+      return "Product image must be 2.5 MB or smaller and contain valid image data.";
+    }
+
+    const isJpeg = upload[1] === "image/jpeg" &&
+      imageBytes[0] === 0xff && imageBytes[1] === 0xd8 && imageBytes[2] === 0xff;
+    const isPng = upload[1] === "image/png" &&
+      imageBytes.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
+    const isWebp = upload[1] === "image/webp" &&
+      imageBytes.toString("ascii", 0, 4) === "RIFF" &&
+      imageBytes.toString("ascii", 8, 12) === "WEBP";
+    if (!isJpeg && !isPng && !isWebp) {
+      return "Product image content does not match its file type.";
+    }
+    return "";
+  }
+
+  try {
+    const imageUrl = new URL(image);
+    if (!["http:", "https:"].includes(imageUrl.protocol)) {
+      return "Product image must use an HTTP or HTTPS URL.";
+    }
+  } catch {
+    if (!image.startsWith("/") || image.startsWith("//")) {
+      return "Product image must be a valid HTTP or HTTPS URL.";
+    }
+  }
+  return "";
+}
+
 function validateProduct(value) {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
     return "A product object is required.";
@@ -250,21 +318,8 @@ function validateProduct(value) {
       weights.add(normalizedWeight);
     }
   }
-  if (value.image !== undefined && typeof value.image !== "string") {
-    return "Product image must be a URL or an empty value.";
-  }
-  if (value.image) {
-    try {
-      const imageUrl = new URL(value.image);
-      if (!["http:", "https:"].includes(imageUrl.protocol)) {
-        return "Product image must use an HTTP or HTTPS URL.";
-      }
-    } catch {
-      if (!value.image.startsWith("/") || value.image.startsWith("//")) {
-        return "Product image must be a valid HTTP or HTTPS URL.";
-      }
-    }
-  }
+  const imageError = validateProductImage(value.image);
+  if (imageError) return imageError;
   return "";
 }
 
@@ -749,7 +804,7 @@ async function handleRequest(request, response, auth) {
       sendJson(response, 401, { error: "Sign in as a super admin to access the dashboard." });
       return;
     }
-    sendJson(response, 200, await listProducts());
+    sendJson(response, 200, (await listProducts({ imageReferences: true })).map(productWithImageUrl));
     return;
   }
 
@@ -795,8 +850,44 @@ async function handleRequest(request, response, auth) {
     return;
   }
 
+  const productImageMatch = url.pathname.match(/^\/api\/products\/([^/]+)\/image$/);
+  if (productImageMatch && request.method === "GET") {
+    let productId;
+    try {
+      productId = decodeURIComponent(productImageMatch[1]);
+    } catch {
+      sendJson(response, 400, { error: "Product ID is invalid." });
+      return;
+    }
+
+    const product = await findProductById(productId);
+    const adminSession = product?.status !== "active" &&
+      await getAuthSession(request, auth, "admin", "gurcompany-admin-session");
+    const imageMatch = product?.image?.match(/^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/]+={0,2})$/);
+    const imageVersion = product?.imageVersion || "legacy";
+    if (
+      !product ||
+      (product.status !== "active" && !adminSession) ||
+      !imageMatch ||
+      url.searchParams.get("v") !== imageVersion
+    ) {
+      sendJson(response, 404, { error: "Product image not found." });
+      return;
+    }
+
+    response.writeHead(200, {
+      "Content-Type": imageMatch[1],
+      "Cache-Control": product.status === "active"
+        ? "public, max-age=31536000, immutable"
+        : "private, no-store",
+      "X-Content-Type-Options": "nosniff",
+    });
+    response.end(Buffer.from(imageMatch[2], "base64"));
+    return;
+  }
+
   if (url.pathname === "/api/products" && request.method === "GET") {
-    sendJson(response, 200, await listStorefrontProducts());
+    sendJson(response, 200, (await listStorefrontProducts({ imageReferences: true })).map(productWithImageUrl));
     return;
   }
 
@@ -825,9 +916,12 @@ async function handleRequest(request, response, auth) {
       status: payload.status || "active",
       description: (payload.description || "").trim(),
       image: (payload.image || "").trim(),
+      imageVersion: payload.image?.startsWith("data:image/")
+        ? createHash("sha256").update(payload.image).digest("hex").slice(0, 12)
+        : "",
       packages: payload.packages || [],
     };
-    sendJson(response, 201, await createProduct(product));
+    sendJson(response, 201, productWithImageUrl(await createProduct(product)));
     return;
   }
 
@@ -859,8 +953,13 @@ async function handleRequest(request, response, auth) {
       stock: payload.stock,
       status: payload.status || "active",
       description: (payload.description || "").trim(),
-      image: (payload.image || "").trim(),
     };
+    if (!isProductImageReference(payload.image, productId)) {
+      changes.image = (payload.image || "").trim();
+      changes.imageVersion = changes.image.startsWith("data:image/")
+        ? createHash("sha256").update(changes.image).digest("hex").slice(0, 12)
+        : "";
+    }
     if (payload.packages !== undefined) {
       changes.packages = payload.packages;
     }
@@ -869,7 +968,7 @@ async function handleRequest(request, response, auth) {
       sendJson(response, 404, { error: "Product not found." });
       return;
     }
-    sendJson(response, 200, updatedProduct);
+    sendJson(response, 200, productWithImageUrl(updatedProduct));
     return;
   }
 

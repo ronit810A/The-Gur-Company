@@ -1,6 +1,6 @@
 import PowderImage from "../../assets/curated-bg-05.png";
-import JaggeryBlockImage from "../../assets/Jaggery Block.png";
-import JaggerySyrupImage from "../../assets/jaggery-syrup.png";
+import JaggeryBlockImage from "../../assets/jaggery-block.jpg";
+import JaggerySyrupImage from "../../assets/jaggery-syrup.jpg";
 
 export const WISHLIST_STORAGE_KEY = "gurcompany-wishlist";
 export const WISHLIST_UPDATED_EVENT = "gurcompany-wishlist-updated";

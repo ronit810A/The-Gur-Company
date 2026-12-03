@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
   Boxes,
@@ -36,7 +36,60 @@ const emptyForm = {
   packages: [],
 };
 
+const maxProductImageSize = 10 * 1024 * 1024;
+const maxStoredProductImageSize = 2.5 * 1024 * 1024;
+const maxProductImageDimension = 2048;
+const productImageTypes = ["image/jpeg", "image/png", "image/webp"];
 const formatPrice = (price) => `₹${Number(price).toLocaleString("en-IN")}`;
+
+function readBlobAsDataUrl(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") resolve(reader.result);
+      else reject(new Error("Product image could not be read."));
+    };
+    reader.onerror = () => reject(new Error("Product image could not be read."));
+    reader.readAsDataURL(blob);
+  });
+}
+
+async function optimizeProductImage(file) {
+  let bitmap;
+  try {
+    bitmap = await createImageBitmap(file);
+  } catch {
+    throw new Error("This image could not be opened. Try another image file.");
+  }
+
+  try {
+    const scale = Math.min(1, maxProductImageDimension / Math.max(bitmap.width, bitmap.height));
+    let width = Math.max(1, Math.floor(bitmap.width * scale));
+    let height = Math.max(1, Math.floor(bitmap.height * scale));
+    const canvas = document.createElement("canvas");
+
+    for (let attempt = 0; attempt < 12; attempt += 1) {
+      canvas.width = width;
+      canvas.height = height;
+      const context = canvas.getContext("2d");
+      if (!context) throw new Error("Product image could not be processed.");
+      context.drawImage(bitmap, 0, 0, width, height);
+
+      const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/webp", 0.82));
+      if (!blob || blob.type !== "image/webp") {
+        throw new Error("This browser could not optimize the image. Try another browser.");
+      }
+      if (blob.size <= maxStoredProductImageSize) return readBlobAsDataUrl(blob);
+
+      width = Math.max(1, Math.floor(width * 0.8));
+      height = Math.max(1, Math.floor(height * 0.8));
+    }
+
+    throw new Error("This image could not be reduced to the required size.");
+  } finally {
+    bitmap.close();
+  }
+}
 
 async function fetchProducts() {
   const response = await fetch("/api/admin/products");
@@ -55,6 +108,7 @@ async function fetchOrders() {
 }
 
 function AdminDashboard({ userEmail, onLogout }) {
+  const imageReaderRef = useRef(null);
   const [products, setProducts] = useState([]);
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -171,6 +225,7 @@ function AdminDashboard({ userEmail, onLogout }) {
   };
 
   const closeForm = () => {
+    imageReaderRef.current = null;
     setFormOpen(false);
     setEditingId("");
     setForm({ ...emptyForm });
@@ -197,6 +252,37 @@ function AdminDashboard({ userEmail, onLogout }) {
       ...current,
       packages: current.packages.filter((_, itemIndex) => itemIndex !== index),
     }));
+  };
+
+  const uploadProductImage = async (event) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    imageReaderRef.current = null;
+    if (!productImageTypes.includes(file.type)) {
+      setError("Choose a JPG, PNG, or WebP image.");
+      event.target.value = "";
+      return;
+    }
+    if (file.size > maxProductImageSize) {
+      setError("Product image must be 10 MB or smaller.");
+      event.target.value = "";
+      return;
+    }
+
+    const uploadId = {};
+    imageReaderRef.current = uploadId;
+    setError("");
+    event.target.value = "";
+    try {
+      const image = await optimizeProductImage(file);
+      if (imageReaderRef.current !== uploadId) return;
+      imageReaderRef.current = null;
+      setForm((current) => ({ ...current, image }));
+    } catch (imageError) {
+      if (imageReaderRef.current !== uploadId) return;
+      imageReaderRef.current = null;
+      setError(imageError.message);
+    }
   };
 
   const saveProduct = async (event) => {
@@ -521,7 +607,11 @@ function AdminDashboard({ userEmail, onLogout }) {
                       <tr key={product.id}>
                         <td>
                           <div className="admin-product-name">
-                            <span className="admin-product-thumb"><Package size={18} /></span>
+                            <span className="admin-product-thumb">
+                              {product.image
+                                ? <img src={product.image} alt="" loading="lazy" decoding="async" />
+                                : <Package size={18} />}
+                            </span>
                             <span><strong>{product.name}</strong><small>{product.description || "No description"}</small></span>
                           </div>
                         </td>
@@ -585,7 +675,16 @@ function AdminDashboard({ userEmail, onLogout }) {
               </section>
               <label>Status<select value={form.status} onChange={(event) => setForm({ ...form, status: event.target.value })}><option value="active">Active — visible in store</option><option value="draft">Draft — hidden from store</option></select></label>
               <label>Short description<textarea maxLength={400} rows={3} value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} placeholder="Tell customers what makes this product special." /></label>
-              <label>Product image URL <span className="admin-optional">(optional)</span><input type="url" value={form.image} onChange={(event) => setForm({ ...form, image: event.target.value })} placeholder="https://example.com/product.jpg" /></label>
+              <div className="admin-image-field">
+                <label htmlFor="admin-product-image">Product image <span className="admin-optional">(optional · JPG, PNG, or WebP · max 10 MB; optimized automatically)</span></label>
+                <input id="admin-product-image" type="file" accept="image/jpeg,image/png,image/webp" onChange={uploadProductImage} />
+                {form.image && (
+                  <div className="admin-image-preview">
+                    <img src={form.image} alt="Product preview" />
+                    <button type="button" className="admin-secondary-button" onClick={() => setForm((current) => ({ ...current, image: "" }))}>Remove image</button>
+                  </div>
+                )}
+              </div>
               {error && <div className="admin-alert" role="alert"><AlertTriangle size={18} />{error}</div>}
               <div className="admin-form-actions">
                 <button type="button" className="admin-secondary-button" onClick={closeForm}>Cancel</button>

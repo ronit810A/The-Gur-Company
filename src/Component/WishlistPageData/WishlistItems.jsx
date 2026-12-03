@@ -60,7 +60,7 @@ function WishlistItems({ items, onItemsChange, onError }) {
                   aria-label={`View ${item.name}`}
                 >
                   {item.image ? (
-                    <img src={item.image} alt={item.name} />
+                    <img src={item.image} alt={item.name} loading="lazy" decoding="async" />
                   ) : (
                     <span><Heart size={30} /></span>
                   )}
