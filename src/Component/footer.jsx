@@ -25,6 +25,8 @@ const Footer = () => {
               src={GurLogo}
               alt="The Gur Company"
               className="footer-logo"
+              loading="lazy"
+              decoding="async"
             />
 
             <p className="footer-description">

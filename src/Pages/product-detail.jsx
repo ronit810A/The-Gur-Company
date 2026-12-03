@@ -83,7 +83,7 @@ function ProductDetail() {
         {product && !loading && (
           <section className="product-detail-content">
             <div className="product-detail-image-wrap">
-              <img src={image} alt={product.name} />
+              <img src={image} alt={product.name} fetchPriority="high" decoding="async" />
             </div>
 
             <div className="product-detail-info">

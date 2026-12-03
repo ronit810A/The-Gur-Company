@@ -11,6 +11,8 @@ function PhilosophySection() {
                 src={PhilosophyBG}
                 className="philosophy-bg"
                 alt=""
+                loading="lazy"
+                decoding="async"
             />
 
             <div className="philosophy-container">
@@ -34,6 +36,8 @@ function PhilosophySection() {
                     <img
                         src={PhilosophyPhone}
                         alt="Pancakes on phone"
+                        loading="lazy"
+                        decoding="async"
                     />
 
                 </div>
@@ -44,6 +48,8 @@ function PhilosophySection() {
                 <img
                     src={Philosophybottom}
                     alt="Farm illustration"
+                    loading="lazy"
+                    decoding="async"
                 />
             </div>
 

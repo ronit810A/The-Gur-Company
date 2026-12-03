@@ -38,6 +38,8 @@ function StoryJourney() {
                     className="story-journey-image"
                     src={item.image}
                     alt={item.title}
+                    loading="lazy"
+                    decoding="async"
                   />
                   <h3>{item.title}</h3>
                   <p>{item.text}</p>

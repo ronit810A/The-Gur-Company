@@ -24,6 +24,8 @@ function JaggeryBlockBanner() {
                             src={BannerImg}
                             className="img-fluid powder-banner-img"
                             alt="The Gur Company jaggery products"
+                            fetchPriority="high"
+                            decoding="async"
                         />
                     </Col>
                 </Row>

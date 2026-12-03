@@ -56,7 +56,7 @@ function MediaCoverageSlider() {
                     {logos.map((logo, index) => (
                         <div className="media-slide" key={index}>
                             <div className="media-logo">
-                                <img src={logo} alt="Media publication" />
+                                <img src={logo} alt="Media publication" loading="lazy" decoding="async" />
                             </div>
                         </div>
                     ))}

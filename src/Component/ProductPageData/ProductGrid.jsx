@@ -97,7 +97,13 @@ function ProductGrid({ category, sectionId, eyebrow, title = "Choose Your Favour
                     className="product-card-image-link"
                     aria-label={`View ${item.name}`}
                   >
-                    <img src={image} className="product-img" alt={item.name} />
+                    <img
+                      src={image}
+                      className="product-img"
+                      alt={item.name}
+                      loading="lazy"
+                      decoding="async"
+                    />
                   </Link>
                   <Card.Body className="text-center">
                     <Link to={productPath} className="product-card-title-link">

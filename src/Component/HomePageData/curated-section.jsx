@@ -151,6 +151,8 @@ function CuratedSection({ heading = "Curated for Discerning Palates", descriptio
                                         src={item.img}
                                         alt={item.name}
                                         className="curater-img"
+                                        loading="lazy"
+                                        decoding="async"
                                     />
 
                                     <div className="curater-arrow">

@@ -17,7 +17,7 @@ function BlogGrid() {
             <Col lg={4} md={6} key={post.slug}>
               <article className="blog-card">
                 <div className="blog-card-image">
-                  <img src={post.image} alt={post.title} />
+                  <img src={post.image} alt={post.title} loading="lazy" decoding="async" />
                 </div>
                 <div className="blog-card-content">
                   <div className="blog-meta">

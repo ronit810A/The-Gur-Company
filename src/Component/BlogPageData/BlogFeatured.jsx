@@ -15,7 +15,12 @@ function BlogFeatured() {
         <Row className="align-items-stretch g-0">
           <Col lg={7}>
             <div className="blog-featured-image">
-              <img src={featuredPost.image} alt={featuredPost.title} />
+              <img
+                src={featuredPost.image}
+                alt={featuredPost.title}
+                loading="lazy"
+                decoding="async"
+              />
             </div>
           </Col>
 

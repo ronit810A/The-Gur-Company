@@ -18,6 +18,8 @@ function BlogBanner() {
           src={BlogBaner01}
           className="blog-banner-image"
           alt="The Gur Company journal"
+          fetchPriority="high"
+          decoding="async"
         />
       </Container>
     </section>

@@ -156,7 +156,7 @@ function TestimonialsSection() {
                                 <div className="testimonial-card">
 
                                     <div className="testimonial-image">
-                                        <img src={item.img} alt="Customer" />
+                                        <img src={item.img} alt="Customer" loading="lazy" decoding="async" />
                                     </div>
 
                                     <div className="testimonial-content ">

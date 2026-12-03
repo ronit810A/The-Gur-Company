@@ -28,7 +28,7 @@ function BlogPostDetail() {
 
       <article className="blog-story-article">
         <div className="blog-story-cover">
-          <img src={post.image} alt={post.title} />
+          <img src={post.image} alt={post.title} fetchPriority="high" decoding="async" />
         </div>
         <div className="blog-story-content">
           {post.sections.map((section) => (

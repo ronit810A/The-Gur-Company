@@ -26,6 +26,8 @@ function PowderBanner() {
                             src={BannerImg}
                             className="img-fluid powder-banner-img"
                             alt="Jaggery Powder"
+                            fetchPriority="high"
+                            decoding="async"
                         />
                     </Col>
                 </Row>

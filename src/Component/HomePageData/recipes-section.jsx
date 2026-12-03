@@ -103,7 +103,7 @@ function RecipesSection() {
 
                                     </div>
                                 ) : (
-                                    <img src={item.img} alt={item.title} />
+                                    <img src={item.img} alt={item.title} loading="lazy" decoding="async" />
                                 )}
 
                                 <div className="recipes-card-title">
