@@ -1,9 +1,6 @@
 import BlogBanner from "../Component/BlogPageData/BlogBanner";
 import BlogFeatured from "../Component/BlogPageData/BlogFeatured";
 import BlogGrid from "../Component/BlogPageData/BlogGrid";
-import BlogNewsletter from "../Component/BlogPageData/BlogNewsletter";
-
-
 import CuratedSection from "../Component/HomePageData/curated-section";
 
 import "../Css/blog.css";
@@ -15,7 +12,6 @@ function Blogs() {
       <BlogFeatured />
       <CuratedSection />
       <BlogGrid />
-      <BlogNewsletter />
     </main>
   );
 }

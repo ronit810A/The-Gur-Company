@@ -74,8 +74,7 @@ main.blog-page {
 }
 
 .blog-featured>.container,
-.blog-grid-section>.container,
-.blog-newsletter>.container {
+.blog-grid-section>.container {
   position: relative;
   z-index: 1;
 }
@@ -213,72 +212,6 @@ main.blog-page {
   padding-top: 12px;
 }
 
-.blog-newsletter {
-  padding: 90px 0 110px;
-  background: var(--color-brown);
-}
-
-.blog-newsletter-card {
-  min-height: 290px;
-  padding: 50px;
-  border: 1px solid var(--header-card-bg);
-  border-radius: 24px;
-  display: grid;
-  grid-template-columns: auto 1fr;
-  align-items: center;
-  gap: 28px;
-  position: relative;
-}
-
-.blog-newsletter-icon {
-  width: 82px;
-  height: 82px;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  color: var(--color-brown);
-  background: var(--color-cream);
-}
-
-.blog-newsletter-copy h6,
-.blog-newsletter-copy h2 {
-  color: var(--color-cream);
-}
-
-.blog-newsletter-copy h2 {
-  margin: 8px 0 0;
-  font-size: 62px;
-}
-
-.blog-newsletter-form {
-  grid-column: 1 / -1;
-  display: flex;
-  gap: 12px;
-  max-width: 720px;
-  margin-left: 110px;
-}
-
-.blog-newsletter-form input {
-  flex: 1;
-  min-width: 0;
-  height: 58px;
-  padding: 0 22px;
-  border: 0;
-  border-radius: 30px;
-  background: var(--color-cream);
-  color: var(--color-brown);
-  outline: none;
-}
-
-.blog-newsletter-form button {
-  min-width: 145px;
-  height: 58px;
-  border-radius: 30px;
-  background: var(--color-heading);
-  color: var(--color-white);
-  font-weight: 700;
-}
-
 @media (max-width: 1537px) {
   .blog-banner {
     padding-top: clamp(150px, 12vw, 190px);
@@ -301,6 +234,7 @@ main.blog-page {
   .blog-featured-card h3 {
     font-size: 34px;
   }
+
 }
 
 @media (min-width: 768px) and (max-width: 991.98px) {
@@ -330,9 +264,6 @@ main.blog-page {
     border-radius: 0 0 24px 24px;
   }
 
-  .blog-newsletter-form {
-    margin-left: 0;
-  }
 }
 
 @media (max-width: 768px) {
@@ -393,24 +324,6 @@ main.blog-page {
     font-size: 32px;
   }
 
-  .blog-newsletter {
-    padding: 70px 0;
-  }
-
-  .blog-newsletter-card {
-    grid-template-columns: 1fr;
-    justify-items: center;
-    text-align: center;
-  }
-
-  .blog-newsletter-copy h2 {
-    font-size: 44px;
-  }
-
-  .blog-newsletter-form {
-    width: 100%;
-    margin: 8px 0 0;
-  }
 }
 
 @media (max-width: 576px) {
@@ -459,26 +372,6 @@ main.blog-page {
     min-height: 250px;
   }
 
-  .blog-newsletter-card {
-    padding: 38px 20px;
-  }
-
-  .blog-newsletter-icon {
-    width: 68px;
-    height: 68px;
-  }
-
-  .blog-newsletter-copy h2 {
-    font-size: 34px;
-  }
-
-  .blog-newsletter-form {
-    flex-direction: column;
-  }
-
-  .blog-newsletter-form button {
-    width: 100%;
-  }
 }
 
 @media (max-width: 480px) {
