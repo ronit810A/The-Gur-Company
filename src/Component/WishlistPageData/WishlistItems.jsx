@@ -2,10 +2,10 @@ import { Heart, ShoppingBag, Trash2 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { removeWishlistItem } from "./wishlistData";
 
-function WishlistItems({ items, onItemsChange, onError }) {
+function WishlistItems({ items, accountId, onItemsChange, onError }) {
   const handleRemove = (itemId) => {
     try {
-      const updatedItems = removeWishlistItem(itemId);
+      const updatedItems = removeWishlistItem(itemId, accountId);
       onItemsChange(updatedItems);
     } catch (error) {
       onError(error.message);

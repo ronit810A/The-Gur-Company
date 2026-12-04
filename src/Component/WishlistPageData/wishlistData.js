@@ -1,42 +1,36 @@
-import PowderImage from "../../assets/curated-bg-05.png";
-import JaggeryBlockImage from "../../assets/Jaggery Block.png";
-import JaggerySyrupImage from "../../assets/jaggery-syrup.png";
-
 export const WISHLIST_STORAGE_KEY = "gurcompany-wishlist";
 export const WISHLIST_UPDATED_EVENT = "gurcompany-wishlist-updated";
+export const WISHLIST_CURRENT_ACCOUNT_KEY = "gurcompany-wishlist-current-account";
 
-function saveWishlistItems(items) {
-  window.localStorage.setItem(WISHLIST_STORAGE_KEY, JSON.stringify(items));
+function getWishlistStorageKey(accountId) {
+  const resolvedAccountId =
+    accountId ||
+    (typeof window !== "undefined"
+      ? window.localStorage.getItem(WISHLIST_CURRENT_ACCOUNT_KEY)
+      : null);
+  return resolvedAccountId ? `${WISHLIST_STORAGE_KEY}:${resolvedAccountId}` : WISHLIST_STORAGE_KEY;
+}
+
+export function setCurrentWishlistAccount(accountId) {
+  if (typeof window === "undefined") return;
+  if (accountId) {
+    window.localStorage.setItem(WISHLIST_CURRENT_ACCOUNT_KEY, accountId);
+  } else {
+    window.localStorage.removeItem(WISHLIST_CURRENT_ACCOUNT_KEY);
+  }
+}
+
+function saveWishlistItems(items, accountId) {
+  window.localStorage.setItem(getWishlistStorageKey(accountId), JSON.stringify(items));
   window.dispatchEvent(new Event(WISHLIST_UPDATED_EVENT));
   return items;
 }
 
-const suggestedWishlistItems = [
-  {
-    id: "powder-1",
-    name: "Classic Jaggery Powder",
-    price: "₹199",
-    image: PowderImage,
-  },
-  {
-    id: "block-1",
-    name: "Classic Jaggery Block",
-    price: "₹199",
-    image: JaggeryBlockImage,
-  },
-  {
-    id: "syrup-1",
-    name: "Classic Jaggery Syrup",
-    price: "₹199",
-    image: JaggerySyrupImage,
-  },
-];
-
-export function readWishlistItems() {
-  const savedItems = window.localStorage.getItem(WISHLIST_STORAGE_KEY);
+export function readWishlistItems(accountId) {
+  const savedItems = window.localStorage.getItem(getWishlistStorageKey(accountId));
 
   if (!savedItems) {
-    return suggestedWishlistItems;
+    return [];
   }
 
   const items = JSON.parse(savedItems);
@@ -59,15 +53,15 @@ export function readWishlistItems() {
   return items;
 }
 
-export function removeWishlistItem(itemId) {
-  const updatedItems = readWishlistItems().filter((item) => item.id !== itemId);
-  return saveWishlistItems(updatedItems);
+export function removeWishlistItem(itemId, accountId) {
+  const updatedItems = readWishlistItems(accountId).filter((item) => item.id !== itemId);
+  return saveWishlistItems(updatedItems, accountId);
 }
 
-export function addWishlistItem(item) {
-  const items = readWishlistItems();
+export function addWishlistItem(item, accountId) {
+  const items = readWishlistItems(accountId);
   const alreadySaved = items.some((savedItem) => savedItem.id === item.id);
   const updatedItems = alreadySaved ? items : [...items, item];
 
-  return saveWishlistItems(updatedItems);
+  return saveWishlistItems(updatedItems, accountId);
 }

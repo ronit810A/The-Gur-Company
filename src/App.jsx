@@ -34,6 +34,7 @@ import Login from "./Pages/login";
 import AdminDashboard from "./Pages/AdminDashboard";
 import AdminLogin from "./Pages/AdminLogin";
 import { readAuthResponse } from "./Component/AuthPageData/authApi";
+import { setCurrentWishlistAccount } from "./Component/WishlistPageData/wishlistData";
 
 import "./app.css";
 
@@ -144,6 +145,10 @@ function App() {
   const [authState, setAuthState] = useState({ loading: true, user: null, error: "" });
 
   useEffect(() => {
+    setCurrentWishlistAccount(authState.user?.id);
+  }, [authState.user?.id]);
+
+  useEffect(() => {
     let active = true;
     fetch("/api/auth/session")
       .then(async (response) => {
@@ -188,8 +193,8 @@ function App() {
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/powder" element={<Powder />} />
-        <Route path="/products" element={<Products />} />
-        <Route path="/products/:id" element={<ProductDetail />} />
+        <Route path="/products" element={<Products user={authState.user} />} />
+        <Route path="/products/:id" element={<ProductDetail user={authState.user} />} />
         <Route path="/gift-sets" element={<GiftSets />} />
         <Route path="/faqs" element={<FAQs />} />
         <Route path="/privacy-policy" element={<PrivacyPolicy />} />
@@ -208,7 +213,7 @@ function App() {
             authState.loading
               ? accountLoading
               : authState.user
-              ? <Wishlist />
+              ? <Wishlist user={authState.user} />
               : <Navigate to="/login" replace state={{ from: "/wishlist" }} />
           }
         />

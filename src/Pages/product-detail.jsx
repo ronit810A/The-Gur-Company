@@ -17,7 +17,7 @@ const categoryImages = {
 
 const formatPrice = (price) => `₹${Number(price).toLocaleString("en-IN")}`;
 
-function ProductDetail() {
+function ProductDetail({ user }) {
   const { id } = useParams();
   const [productResult, setProductResult] = useState({ id: null, product: null, error: "" });
   const [selectedWeight, setSelectedWeight] = useState("");
@@ -130,7 +130,7 @@ function ProductDetail() {
               </section>
               <div className="product-detail-actions">
                 <CartButton item={cartItem} />
-                <WishlistButton item={wishlistItem} />
+                <WishlistButton item={wishlistItem} accountId={user?.id} />
               </div>
             </div>
           </section>

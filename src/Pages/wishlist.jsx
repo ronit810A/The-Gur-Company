@@ -5,14 +5,14 @@ import { readWishlistItems } from "../Component/WishlistPageData/wishlistData";
 import "../Css/home.css";
 import "../Css/wishlist.css";
 
-function Wishlist() {
+function Wishlist({ user }) {
   const [items, setItems] = useState([]);
   const [error, setError] = useState("");
 
   useEffect(() => {
     const loadItems = () => {
       try {
-        setItems(readWishlistItems());
+        setItems(readWishlistItems(user?.id));
         setError("");
       } catch (loadError) {
         setError(loadError.message);
@@ -22,7 +22,7 @@ function Wishlist() {
     loadItems();
     window.addEventListener("storage", loadItems);
     return () => window.removeEventListener("storage", loadItems);
-  }, []);
+  }, [user?.id]);
 
   return (
     <main className="wishlist-page">
@@ -38,6 +38,7 @@ function Wishlist() {
       ) : (
         <WishlistItems
           items={items}
+          accountId={user?.id}
           onItemsChange={setItems}
           onError={setError}
         />

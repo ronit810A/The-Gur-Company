@@ -2,11 +2,11 @@ import { useState } from "react";
 import { Heart } from "lucide-react";
 import { addWishlistItem, readWishlistItems, removeWishlistItem } from "./wishlistData";
 
-function WishlistButton({ item }) {
+function WishlistButton({ item, accountId }) {
   const [status, setStatus] = useState(() => {
     try {
       return {
-        isSaved: readWishlistItems().some((savedItem) => savedItem.id === item.id),
+        isSaved: readWishlistItems(accountId).some((savedItem) => savedItem.id === item.id),
         error: "",
       };
     } catch (loadError) {
@@ -17,10 +17,10 @@ function WishlistButton({ item }) {
   const handleToggle = () => {
     try {
       if (status.isSaved) {
-        removeWishlistItem(item.id);
+        removeWishlistItem(item.id, accountId);
         setStatus({ isSaved: false, error: "" });
       } else {
-        addWishlistItem(item);
+        addWishlistItem(item, accountId);
         setStatus({ isSaved: true, error: "" });
       }
     } catch (saveError) {

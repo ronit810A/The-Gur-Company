@@ -136,7 +136,7 @@ function Header({ user }) {
             const errors = [];
 
             try {
-                wishlist = readWishlistItems().length;
+                wishlist = readWishlistItems(user?.id).length;
             } catch (error) {
                 errors.push(error.message);
             }
@@ -151,7 +151,11 @@ function Header({ user }) {
         };
 
         const handleStorageChange = (event) => {
-            if (!event.key || [CART_STORAGE_KEY, WISHLIST_STORAGE_KEY].includes(event.key)) {
+            if (
+                !event.key ||
+                [CART_STORAGE_KEY, WISHLIST_STORAGE_KEY].includes(event.key) ||
+                event.key.startsWith(`${WISHLIST_STORAGE_KEY}:`)
+            ) {
                 refreshItemCounts();
             }
         };
@@ -166,7 +170,7 @@ function Header({ user }) {
             window.removeEventListener(WISHLIST_UPDATED_EVENT, refreshItemCounts);
             window.removeEventListener("storage", handleStorageChange);
         };
-    }, []);
+    }, [user?.id]);
 
     useEffect(() => {
         const navbar = document.getElementById("gurNavbar");

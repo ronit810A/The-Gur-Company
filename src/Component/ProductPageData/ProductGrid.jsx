@@ -15,7 +15,7 @@ const categoryImages = {
 
 const formatPrice = (price) => `₹${Number(price).toLocaleString("en-IN")}`;
 
-function ProductGrid({ category, sectionId, eyebrow, title = "Choose Your Favourite" }) {
+function ProductGrid({ category, sectionId, eyebrow, title = "Choose Your Favourite", accountId }) {
   const [products, setProducts] = useState([]);
   const [status, setStatus] = useState({ loading: true, error: "" });
   const [searchParams] = useSearchParams();
@@ -118,7 +118,7 @@ function ProductGrid({ category, sectionId, eyebrow, title = "Choose Your Favour
                       item={cartItem}
                       label={lowestPricePackage ? `Add ${lowestPricePackage.weight}` : undefined}
                     />
-                    <WishlistButton item={wishlistItem} />
+                    <WishlistButton item={wishlistItem} accountId={accountId} />
                   </Card.Body>
                 </Card>
               </Col>
